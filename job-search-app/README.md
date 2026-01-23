@@ -2,6 +2,20 @@
 
 En moderne web-applikasjon for å søke etter jobber i Norge, med fokus på Hamar-området og omegn.
 
+## 🚀 Hurtigstart
+
+**Vil du komme i gang raskt?** Les **[QUICKSTART.md](QUICKSTART.md)** for enkle instruksjoner!
+
+### 3 måter å kjøre appen:
+
+1. **🌐 Åpne `standalone.html`** - Ingen installasjon! Bare dobbeltklikk på filen. (30 sekunder)
+2. **☁️ Deploy til Vercel** - Få en egen URL som fungerer på alle enheter. (5 minutter)
+3. **💻 Kjør med Node.js** - For utvikling og tilpasning. (10 minutter)
+
+Se [QUICKSTART.md](QUICKSTART.md) for detaljerte instruksjoner!
+
+---
+
 ## ✨ Funksjoner
 
 - **Geografisk søk**: Søk etter jobber i Hamar eller definer ditt eget ønskede område
