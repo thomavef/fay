@@ -16,7 +16,7 @@ function Fay:die()
 end
 
 function Fay:blow(other)
-  Being.blow(other, 0.2)
+  Being.blow(self, other, 0.2)
   self:resetHealingCounter()
 end
 

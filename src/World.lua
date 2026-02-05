@@ -27,7 +27,7 @@ function World:initialize()
                         fay)
   end
 
-  for i=1,0 do
+  for i=1,15 do
     entities.Archer:new(rand(100, WIDTH-100),
                         rand(100, HEIGHT-100),
                         fay)
