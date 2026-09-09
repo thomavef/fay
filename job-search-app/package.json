@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test": "tsx tests/search.test.ts && node tests/standalone.test.mjs",
+    "test": "tsx tests/search.test.ts && tsx tests/nav.test.ts && node tests/standalone.test.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

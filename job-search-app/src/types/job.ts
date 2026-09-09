@@ -9,7 +9,8 @@ export interface Job {
   url: string
   publishedDate: string
   deadline?: string
-  source: 'finn' | 'nav' | 'linkedin' | 'other'
+  /** Portalen annonsen opprinnelig ble lyst ut på. */
+  source: 'finn' | 'nav' | 'jobbnorge' | 'webcruiter' | 'linkedin' | 'other'
   categories: string[]
   employmentType?: 'full-time' | 'part-time' | 'contract' | 'internship'
   sector?: string

@@ -142,10 +142,13 @@ Hvis du kjører appen lokalt (Metode 3), kan du åpne den på telefonen din:
 
 ## 🧪 Prøv de nye funksjonene
 
-Når appen kjører, er dette de raskeste måtene å se hva som er forbedret. Alt bruker
-eksempeldata, så du får samme resultat hver gang.
+Når appen kjører, er dette de raskeste måtene å se hva som er forbedret.
 
-> Alt under fungerer i alle tre metodene — også i `standalone.html`.
+> **Ekte vs. eksempeldata:** Metode 2 og 3 henter **ekte stillinger** fra NAVs
+> feed, så resultatene varierer med hva som faktisk er utlyst. `standalone.html`
+> bruker eksempeldata — den kan ikke snakke med NAV, siden tokenet ikke må
+> havne i nettleseren og feeden ikke tillater kall fra andre domener.
+> Søkeoppførselen er den samme i alle tre.
 
 ### 1. Søket finner mer enn tittelen
 

@@ -4,23 +4,15 @@ import { rankJobs, normalize } from './search'
 import { isWithinArea, distanceToPlace } from './geo'
 
 /**
- * Stillingene tjenesten kjenner til.
- *
- * Ligger i en egen liste framfor å lese `JOBS` direkte, slik at nye annonser
- * kan komme til underveis – det er dette som gjør at varsling om nye treff
- * kan demonstreres uten en ekte backend.
+ * Eksempeldata brukes når NAV ikke svarer, og av knappen som simulerer nye
+ * utlysninger. Ekte stillinger hentes gjennom `/api/jobs`.
  */
 let jobPool: Job[] = [...JOBS]
 
-/** Alle kjente stillinger. Brukes av lagrede søk når de ser etter nye treff. */
 export function getAllJobs(): Job[] {
   return [...jobPool]
 }
 
-/**
- * Legger til én ny stilling fra listen over simulerte utlysninger.
- * Returnerer stillingen, eller null når det ikke er flere igjen.
- */
 export function publishSimulatedJob(): Job | null {
   const next = SIMULATED_NEW_JOBS.find(job => !jobPool.some(existing => existing.id === job.id))
   if (!next) return null
@@ -28,7 +20,6 @@ export function publishSimulatedJob(): Job | null {
   return next
 }
 
-/** Tilbakestiller til utgangspunktet. Brukes av testene. */
 export function resetJobPool(): void {
   jobPool = [...JOBS]
 }
@@ -36,9 +27,8 @@ export function resetJobPool(): void {
 /**
  * Kjører et søk mot en gitt liste stillinger.
  *
- * Skilt ut fra `searchJobs` fordi lagrede søk må kunne bruke nøyaktig samme
- * logikk – ellers ville et varsel kunne peke på en stilling som ikke dukker
- * opp når brukeren kjører søket manuelt.
+ * Ren funksjon uten nettverk, slik at både API-ruten, lagrede søk og testene
+ * bruker nøyaktig samme logikk.
  */
 export function matchJobs(jobs: Job[], filters: SearchFilters): SearchMatch[] {
   let candidates = jobs
@@ -63,8 +53,6 @@ export function matchJobs(jobs: Job[], filters: SearchFilters): SearchMatch[] {
 
   let matches = rankJobs(candidates, filters.query)
 
-  // Delvise treff er med som standard, men bare når det finnes noe å vise.
-  // Uten dette står brukeren igjen med tom liste ved et upresist søk.
   if (filters.includePartialMatches === false) {
     matches = matches.filter(match => !match.isPartial)
   }
@@ -75,11 +63,56 @@ export function matchJobs(jobs: Job[], filters: SearchFilters): SearchMatch[] {
   }))
 }
 
-/** Kjører et søk mot alle kjente stillinger. */
-export async function searchJobs(filters: SearchFilters): Promise<SearchMatch[]> {
-  // Etterligner nettverkskall mot Finn og NAV
-  await new Promise(resolve => setTimeout(resolve, 350))
-  return matchJobs(jobPool, filters)
+export interface SearchOutcome {
+  matches: SearchMatch[]
+  /** Hvor dataene kom fra, slik at grensesnittet kan si det tydelig. */
+  dataSource: 'nav' | 'example'
+  /** Satt når NAV ikke kunne nås. */
+  warning?: string
+  totalFetched?: number
+}
+
+function toQueryString(filters: SearchFilters): string {
+  const params = new URLSearchParams({
+    query: filters.query,
+    location: filters.location,
+    radius: String(filters.radius),
+  })
+  filters.categories.forEach(category => params.append('category', category))
+  if (filters.employmentType) params.set('employmentType', filters.employmentType)
+  return params.toString()
+}
+
+/**
+ * Søker i ekte stillinger fra NAV.
+ *
+ * Faller tilbake på eksempeldata hvis kallet feiler, og sier tydelig fra om
+ * det – et tomt resultat skal aldri kunne forveksles med «ingen treff».
+ */
+export async function searchJobs(filters: SearchFilters): Promise<SearchOutcome> {
+  try {
+    const response = await fetch(`/api/jobs?${toQueryString(filters)}`)
+    const payload = await response.json()
+
+    if (!response.ok || payload?.meta?.error) {
+      throw new Error(payload?.meta?.error ?? `HTTP ${response.status}`)
+    }
+
+    return {
+      matches: payload.matches ?? [],
+      dataSource: 'nav',
+      totalFetched: payload.meta?.totalFetched,
+    }
+  } catch (error) {
+    return {
+      matches: matchJobs(jobPool, filters),
+      dataSource: 'example',
+      warning:
+        error instanceof Error
+          ? `Kunne ikke hente stillinger fra NAV (${error.message}). Viser eksempeldata.`
+          : 'Kunne ikke hente stillinger fra NAV. Viser eksempeldata.',
+    }
+  }
 }
 
 export async function getJobById(id: string): Promise<Job | null> {

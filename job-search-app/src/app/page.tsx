@@ -33,6 +33,7 @@ export default function Home() {
     NotificationPermission | 'unsupported'
   >('unsupported')
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
+  const [dataSource, setDataSource] = useState<'nav' | 'example' | null>(null)
 
   // Holder styr på hva vi allerede har varslet om, så samme stilling ikke
   // utløser et nytt nettleservarsel ved hver runde med polling.
@@ -78,7 +79,10 @@ export default function Home() {
     setActiveFilters(filters)
 
     try {
-      setMatches(await searchJobs(filters))
+      const outcome = await searchJobs(filters)
+      setMatches(outcome.matches)
+      setDataSource(outcome.dataSource)
+      setStatusMessage(outcome.warning ?? null)
     } catch (error) {
       console.error('Feil ved søk:', error)
       setMatches([])
@@ -191,12 +195,29 @@ export default function Home() {
         />
 
         {hasSearched ? (
-          <JobList
-            matches={matches}
-            isLoading={isLoading}
-            searchLocation={activeFilters?.location}
-            newJobIds={newJobIds}
-          />
+          <>
+            {/* Det skal aldri være tvil om resultatene er ekte eller eksempeldata */}
+            {dataSource && !isLoading && (
+              <p className="mb-4 text-sm">
+                {dataSource === 'nav' ? (
+                  <span className="text-green-700">
+                    ✓ Ekte stillinger fra NAV Arbeidsplassen — som også omfatter annonser
+                    publisert via Finn, Jobbnorge og Webcruiter
+                  </span>
+                ) : (
+                  <span className="text-amber-700">
+                    ⚠ Viser eksempeldata — NAV kunne ikke nås
+                  </span>
+                )}
+              </p>
+            )}
+            <JobList
+              matches={matches}
+              isLoading={isLoading}
+              searchLocation={activeFilters?.location}
+              newJobIds={newJobIds}
+            />
+          </>
         ) : (
           <div className="text-center py-12 bg-white rounded-lg shadow-md">
             <div className="text-6xl mb-4">💼</div>

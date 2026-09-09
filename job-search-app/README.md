@@ -29,6 +29,66 @@ De tre første er nye, og er beskrevet i detalj under.
 
 ---
 
+## 🌐 Datakilde: ekte stillinger fra NAV
+
+Appen henter **ekte stillingsannonser** fra NAVs stillingsfeed
+([pam-stilling-feed](https://navikt.github.io/pam-stilling-feed/)).
+
+### Hvorfor NAV, og hvor blir Finn av?
+
+Finn.no har **ikke** noe åpent API for stillinger, og skraping bryter vilkårene
+deres. Men NAV-feeden er bredere enn navnet tilsier: arbeidsgivere og
+rekrutteringssystemer registrerer annonser der, og hver annonse har et
+`sourceurl` som peker tilbake til portalen den ble lyst ut på. Vi utleder den
+ekte kilden derfra, så kortene viser `Finn.no`, `Jobbnorge`, `Webcruiter` eller
+`Nav.no` — ikke bare «NAV».
+
+Det er altså ikke fire separate integrasjoner, men én kilde som allerede
+inneholder mye av det de andre har.
+
+### Slik virker det
+
+Feeden er en strøm av **alle** annonser sortert etter endringstidspunkt — ikke
+et søke-API. Den gir rådata, og filtreringen gjør vi selv med søkemotoren i
+`src/lib/search.ts`. Arbeidsdelingen ser slik ut:
+
+1. `/api/jobs` regner ut hvilke **kommuner** som ligger innenfor søkeområdet
+2. Feeden gjennomgås, og sammendrag utenfor området forkastes med én gang
+3. Fulle annonsedetaljer hentes bare for de gjenværende
+4. Søkemotoren rangerer resultatet
+
+Steg 2 er det som gjør dette praktisk mulig — uten det ville hvert søk krevd
+tusenvis av kall.
+
+NAV oppgir sted som kommune (`RINGSAKER`), ikke tettsted (`Brumunddal`).
+`src/lib/nav/municipalities.ts` oversetter til koordinater, slik at radiussøket
+virker. Innlandet er dekket fullstendig.
+
+### Token
+
+Uten konfigurasjon brukes NAVs **offentlige token**, som er ment for utprøving
+og kan byttes ut når som helst. For stabil drift bør du be om et eget:
+
+```env
+NAV_API_TOKEN=din_private_nokkel
+```
+
+Registrering: [data.nav.no/pages/vilkaar-api-stillingsannonser](https://data.nav.no/pages/vilkaar-api-stillingsannonser)
+
+### Begrensninger, ærlig sagt
+
+- **Kun serverside.** Tokenet må ikke havne i nettleseren, og feeden tillater
+  ikke kall fra andre domener. Derfor går alt via `/api/jobs` — og derfor kan
+  **`standalone.html` ikke bruke ekte data**. Den kjører fortsatt på
+  eksempeldata, og sier det i grensesnittet.
+- **Første søk tar tid.** En kald henting for Hamar + 50 km tok ~17 sekunder.
+  Resultatet mellomlagres i 15 minutter, så neste søk tar ~0,05 sekunder.
+- **Vindu på 14 dager.** Feeden gjennomgås bakover i tid, som standard 14
+  dager, med tak på 12 sider og 400 detaljhentinger per synkronisering.
+- **Faller tilbake på eksempeldata** hvis NAV ikke svarer, og sier tydelig fra
+  i grensesnittet. Et tomt resultat skal aldri kunne forveksles med «ingen
+  treff».
+
 ## 🔍 Smartere søk
 
 Tidligere sammenlignet søket hele søkestrengen mot stillingstittelen. Det gjorde at
@@ -254,55 +314,28 @@ Applikasjonen støtter følgende hovedkategorier:
 9. **Kreative Yrker**: Design, Kommunikasjon, Foto/Video, Arkitektur
 10. **Ledelse og Administrasjon**: Daglig leder, HR, Prosjektledelse, Kontoradministrasjon
 
-## 🔌 API-integrasjoner
+## 🔌 API-integrasjon
 
-### Nåværende status
+Ekte data kommer fra NAVs stillingsfeed — se [Datakilde](#-datakilde-ekte-stillinger-fra-nav)
+øverst for hvordan det virker og hvilke begrensninger som gjelder.
 
-Applikasjonen bruker for øyeblikket **eksempeldata** (`src/lib/jobData.ts`) for
-demonstrasjon. Dette lar deg teste alle funksjonalitetene uten eksterne avhengigheter,
-men annonsene er altså ikke ekte og oppdateres ikke.
+**Koden ligger i:**
 
-### Fremtidig utvikling
+| Fil | Ansvar |
+|---|---|
+| `src/lib/nav/navClient.ts` | Token, feed-gjennomgang, HTML-rensing, mapping til `Job` |
+| `src/lib/nav/municipalities.ts` | Kommune → koordinater, så radius virker |
+| `src/app/api/jobs/route.ts` | Serverside-rute som avgrenser område og kjører søket |
 
-For produksjonsbruk bør følgende API-er integreres i `src/lib/jobService.ts`:
-
-#### Finn.no API
-```typescript
-// Eksempel: Finn.no API-integrasjon
-const finnResponse = await axios.get('https://cache.api.finn.no/iad/search/job', {
-  params: {
-    q: filters.query,
-    location: filters.location,
-    // ... andre parametere
-  }
-})
-```
-
-#### Nav.no Arbeidsplassen API
-```typescript
-// Eksempel: Nav.no API-integrasjon
-const navResponse = await axios.get('https://arbeidsplassen.nav.no/public-feed/api/v1/ads', {
-  params: {
-    q: filters.query,
-    location: filters.location,
-    // ... andre parametere
-  }
-})
-```
-
-#### LinkedIn Jobs API
-Krever LinkedIn API-tilgang og OAuth-autentisering.
-
-### API-nøkler
-
-Hvis du integrerer med ekte API-er, opprett en `.env.local` fil:
+**Konfigurasjon** (valgfritt — offentlig token brukes ellers), i `.env.local`:
 
 ```env
-FINN_API_KEY=din_finn_api_nøkkel
-NAV_API_KEY=din_nav_api_nøkkel
-LINKEDIN_CLIENT_ID=din_linkedin_client_id
-LINKEDIN_CLIENT_SECRET=din_linkedin_client_secret
+NAV_API_TOKEN=din_private_nokkel
 ```
+
+**Om de andre portalene:** Finn.no, Jobbnorge og Webcruiter trenger ikke egne
+integrasjoner — annonsene deres kommer med gjennom NAV-feeden, og kilden
+utledes fra `sourceurl`. Finn har uansett ikke noe åpent API for stillinger.
 
 ## 🗺️ Steder
 

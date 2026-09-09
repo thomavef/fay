@@ -11,8 +11,10 @@ interface JobCardProps {
 const SOURCE_LABELS: Record<string, { name: string; className: string }> = {
   finn: { name: 'Finn.no', className: 'bg-blue-100 text-blue-800' },
   nav: { name: 'Nav.no', className: 'bg-red-100 text-red-800' },
+  jobbnorge: { name: 'Jobbnorge', className: 'bg-emerald-100 text-emerald-800' },
+  webcruiter: { name: 'Webcruiter', className: 'bg-purple-100 text-purple-800' },
   linkedin: { name: 'LinkedIn', className: 'bg-indigo-100 text-indigo-800' },
-  other: { name: 'Annet', className: 'bg-gray-100 text-gray-800' },
+  other: { name: 'Annen portal', className: 'bg-gray-100 text-gray-800' },
 }
 
 const EMPLOYMENT_LABELS: Record<string, string> = {
