@@ -1,4 +1,6 @@
-import { JobCategory } from '@/types/job'
+import type { JobCategory } from '@/types/job'
+
+export { ALL_PLACE_NAMES, ALL_REGION_NAMES } from './geo'
 
 export const JOB_CATEGORIES: JobCategory[] = [
   {
@@ -53,32 +55,10 @@ export const JOB_CATEGORIES: JobCategory[] = [
   }
 ]
 
-export const NORWEGIAN_CITIES = [
-  'Hamar',
-  'Oslo',
-  'Bergen',
-  'Trondheim',
-  'Stavanger',
-  'Drammen',
-  'Fredrikstad',
-  'Kristiansand',
-  'Sandnes',
-  'Tromsø',
-  'Sarpsborg',
-  'Skien',
-  'Ålesund',
-  'Sandefjord',
-  'Haugesund',
-  'Tønsberg',
-  'Moss',
-  'Porsgrunn',
-  'Bodø',
-  'Arendal',
-  'Lillehammer',
-  'Gjøvik',
-  'Elverum',
-  'Kongsvinger'
-]
+/**
+ * Stedslisten ligger nå i `geo.ts` sammen med koordinatene, slik at det bare
+ * finnes én kilde til hvilke steder som kan søkes på.
+ */
 
 export const EMPLOYMENT_TYPES = [
   { id: 'full-time', name: 'Heltid' },

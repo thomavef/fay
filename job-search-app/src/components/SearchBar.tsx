@@ -1,15 +1,24 @@
 'use client'
 
 import { useState } from 'react'
-import { JOB_CATEGORIES, NORWEGIAN_CITIES, EMPLOYMENT_TYPES, RADIUS_OPTIONS } from '@/lib/constants'
-import { SearchFilters } from '@/types/job'
+import { JOB_CATEGORIES, EMPLOYMENT_TYPES, RADIUS_OPTIONS } from '@/lib/constants'
+import { ALL_PLACE_NAMES, ALL_REGION_NAMES, isRegion } from '@/lib/geo'
+import type { SearchFilters } from '@/types/job'
 
 interface SearchBarProps {
   onSearch: (filters: SearchFilters) => void
+  onSaveSearch: (filters: SearchFilters) => void
   isLoading?: boolean
+  /** Sant når det finnes resultater å lagre et søk fra. */
+  canSaveSearch?: boolean
 }
 
-export default function SearchBar({ onSearch, isLoading }: SearchBarProps) {
+export default function SearchBar({
+  onSearch,
+  onSaveSearch,
+  isLoading,
+  canSaveSearch,
+}: SearchBarProps) {
   const [query, setQuery] = useState('')
   const [location, setLocation] = useState('Hamar')
   const [radius, setRadius] = useState(50)
@@ -17,15 +26,20 @@ export default function SearchBar({ onSearch, isLoading }: SearchBarProps) {
   const [employmentType, setEmploymentType] = useState('')
   const [showFilters, setShowFilters] = useState(false)
 
+  // Radius gir bare mening for et enkelt sted – ikke for en hel region
+  const radiusApplies = location !== 'Alle' && !isRegion(location)
+
+  const currentFilters = (): SearchFilters => ({
+    query,
+    location,
+    radius,
+    categories: selectedCategories,
+    employmentType: employmentType || undefined,
+  })
+
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault()
-    onSearch({
-      query,
-      location,
-      radius,
-      categories: selectedCategories,
-      employmentType: employmentType || undefined
-    })
+    onSearch(currentFilters())
   }
 
   const toggleCategory = (categoryName: string) => {
@@ -39,8 +53,7 @@ export default function SearchBar({ onSearch, isLoading }: SearchBarProps) {
   return (
     <div className="bg-white rounded-lg shadow-md p-6 mb-8">
       <form onSubmit={handleSearch}>
-        {/* Hovedsøk */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-3">
           <div>
             <label htmlFor="query" className="block text-sm font-medium text-gray-700 mb-2">
               Søkeord
@@ -49,27 +62,36 @@ export default function SearchBar({ onSearch, isLoading }: SearchBarProps) {
               type="text"
               id="query"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="F.eks. utvikler, sykepleier..."
+              onChange={e => setQuery(e.target.value)}
+              placeholder="F.eks. react utvikler, sykepleier natt"
               className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             />
           </div>
 
           <div>
             <label htmlFor="location" className="block text-sm font-medium text-gray-700 mb-2">
-              Sted
+              Sted eller område
             </label>
-            <select
+            <input
+              type="text"
               id="location"
+              list="place-options"
               value={location}
-              onChange={(e) => setLocation(e.target.value)}
+              onChange={e => setLocation(e.target.value)}
+              placeholder="Hamar, Innlandet, Alle …"
               className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            >
-              <option value="Alle">Alle steder</option>
-              {NORWEGIAN_CITIES.map(city => (
-                <option key={city} value={city}>{city}</option>
+            />
+            <datalist id="place-options">
+              <option value="Alle">Hele landet</option>
+              {ALL_REGION_NAMES.map(region => (
+                <option key={region} value={region}>
+                  Hele fylket
+                </option>
               ))}
-            </select>
+              {ALL_PLACE_NAMES.map(place => (
+                <option key={place} value={place} />
+              ))}
+            </datalist>
           </div>
 
           <div>
@@ -79,8 +101,9 @@ export default function SearchBar({ onSearch, isLoading }: SearchBarProps) {
             <select
               id="radius"
               value={radius}
-              onChange={(e) => setRadius(Number(e.target.value))}
-              className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              disabled={!radiusApplies}
+              onChange={e => setRadius(Number(e.target.value))}
+              className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-100 disabled:text-gray-400"
             >
               {RADIUS_OPTIONS.map(option => (
                 <option key={option.value} value={option.value}>
@@ -88,10 +111,19 @@ export default function SearchBar({ onSearch, isLoading }: SearchBarProps) {
                 </option>
               ))}
             </select>
+            {!radiusApplies && (
+              <p className="mt-1 text-xs text-gray-500">
+                {location === 'Alle' ? 'Søker i hele landet' : 'Søker i hele området'}
+              </p>
+            )}
           </div>
         </div>
 
-        {/* Filtrer-knapp */}
+        <p className="text-xs text-gray-500 mb-4">
+          Søket leser hele annonsen – også kompetansekrav og beskrivelse. Skrivefeil og
+          bøyninger tolereres, og «utvikler» finner også «programmerer».
+        </p>
+
         <div className="mb-4">
           <button
             type="button"
@@ -102,29 +134,34 @@ export default function SearchBar({ onSearch, isLoading }: SearchBarProps) {
           </button>
         </div>
 
-        {/* Avanserte filtre */}
         {showFilters && (
           <div className="border-t pt-4 mb-4">
             <div className="mb-4">
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label
+                htmlFor="employmentType"
+                className="block text-sm font-medium text-gray-700 mb-2"
+              >
                 Stillingstype
               </label>
               <select
+                id="employmentType"
                 value={employmentType}
-                onChange={(e) => setEmploymentType(e.target.value)}
+                onChange={e => setEmploymentType(e.target.value)}
                 className="w-full md:w-1/3 px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               >
                 <option value="">Alle typer</option>
                 {EMPLOYMENT_TYPES.map(type => (
-                  <option key={type.id} value={type.id}>{type.name}</option>
+                  <option key={type.id} value={type.id}>
+                    {type.name}
+                  </option>
                 ))}
               </select>
             </div>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+            <fieldset>
+              <legend className="block text-sm font-medium text-gray-700 mb-2">
                 Fagområder
-              </label>
+              </legend>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
                 {JOB_CATEGORIES.map(category => (
                   <label
@@ -141,22 +178,34 @@ export default function SearchBar({ onSearch, isLoading }: SearchBarProps) {
                   </label>
                 ))}
               </div>
-            </div>
+            </fieldset>
           </div>
         )}
 
-        {/* Søk-knapp */}
-        <div>
+        <div className="flex flex-wrap gap-3">
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full md:w-auto px-8 py-3 bg-blue-600 text-white font-semibold rounded-md hover:bg-blue-700 focus:ring-4 focus:ring-blue-300 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors"
+            className="px-8 py-3 bg-blue-600 text-white font-semibold rounded-md hover:bg-blue-700 focus:ring-4 focus:ring-blue-300 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors"
           >
-            {isLoading ? 'Søker...' : '🔍 Søk etter jobber'}
+            {isLoading ? 'Søker…' : '🔍 Søk etter jobber'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onSaveSearch(currentFilters())}
+            disabled={!canSaveSearch}
+            title={
+              canSaveSearch
+                ? 'Lagre søket og få varsel om nye treff'
+                : 'Kjør et søk først for å kunne lagre det'
+            }
+            className="px-6 py-3 border-2 border-blue-600 text-blue-600 font-semibold rounded-md hover:bg-blue-50 disabled:border-gray-300 disabled:text-gray-400 disabled:cursor-not-allowed transition-colors"
+          >
+            🔔 Lagre søk og varsle meg
           </button>
         </div>
 
-        {/* Valgte filtre */}
         {selectedCategories.length > 0 && (
           <div className="mt-4 flex flex-wrap gap-2">
             {selectedCategories.map(category => (
@@ -168,6 +217,7 @@ export default function SearchBar({ onSearch, isLoading }: SearchBarProps) {
                 <button
                   type="button"
                   onClick={() => toggleCategory(category)}
+                  aria-label={`Fjern ${category}`}
                   className="ml-2 hover:text-blue-600"
                 >
                   ×

@@ -1,51 +1,202 @@
 'use client'
 
-import { useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import SearchBar from '@/components/SearchBar'
 import JobList from '@/components/JobList'
-import { Job, SearchFilters } from '@/types/job'
-import { searchJobs } from '@/lib/jobService'
+import SavedSearchPanel from '@/components/SavedSearchPanel'
+import type { JobAlert, SavedSearch, SearchFilters, SearchMatch } from '@/types/job'
+import { searchJobs, matchJobs, getAllJobs, publishSimulatedJob } from '@/lib/jobService'
+import {
+  checkAllSavedSearches,
+  createSavedSearch,
+  deleteSavedSearch,
+  loadSavedSearches,
+  markJobsAsSeen,
+  notificationPermission,
+  requestNotificationPermission,
+  showBrowserNotification,
+  toggleNotifications,
+} from '@/lib/savedSearches'
+
+/** Hvor ofte lagrede søk sjekkes for nye treff. */
+const POLL_INTERVAL_MS = 15_000
 
 export default function Home() {
-  const [jobs, setJobs] = useState<Job[]>([])
+  const [matches, setMatches] = useState<SearchMatch[]>([])
   const [isLoading, setIsLoading] = useState(false)
   const [hasSearched, setHasSearched] = useState(false)
+  const [activeFilters, setActiveFilters] = useState<SearchFilters | null>(null)
 
-  const handleSearch = async (filters: SearchFilters) => {
+  const [savedSearches, setSavedSearches] = useState<SavedSearch[]>([])
+  const [alerts, setAlerts] = useState<JobAlert[]>([])
+  const [notificationState, setNotificationState] = useState<
+    NotificationPermission | 'unsupported'
+  >('unsupported')
+  const [statusMessage, setStatusMessage] = useState<string | null>(null)
+
+  // Holder styr på hva vi allerede har varslet om, så samme stilling ikke
+  // utløser et nytt nettleservarsel ved hver runde med polling.
+  const notifiedJobIds = useRef<Set<string>>(new Set())
+
+  const newJobIds = alerts.flatMap(alert => alert.jobs.map(job => job.id))
+
+  const refreshAlerts = useCallback((options: { notify: boolean }) => {
+    const found = checkAllSavedSearches(getAllJobs())
+    setAlerts(found)
+
+    if (!options.notify) return
+
+    for (const alert of found) {
+      const unnotified = alert.jobs.filter(job => !notifiedJobIds.current.has(job.id))
+      if (unnotified.length === 0) continue
+
+      showBrowserNotification({ ...alert, jobs: unnotified })
+      unnotified.forEach(job => notifiedJobIds.current.add(job.id))
+    }
+  }, [])
+
+  useEffect(() => {
+    setSavedSearches(loadSavedSearches())
+    setNotificationState(notificationPermission())
+    refreshAlerts({ notify: false })
+  }, [refreshAlerts])
+
+  useEffect(() => {
+    const timer = setInterval(() => refreshAlerts({ notify: true }), POLL_INTERVAL_MS)
+    return () => clearInterval(timer)
+  }, [refreshAlerts])
+
+  // Antall nye treff i fanetittelen, så det synes når fanen ligger i bakgrunnen
+  useEffect(() => {
+    const count = newJobIds.length
+    document.title = count > 0 ? `(${count}) Jobbsøk Norge` : 'Jobbsøk Norge'
+  }, [newJobIds.length])
+
+  const runSearch = async (filters: SearchFilters) => {
     setIsLoading(true)
     setHasSearched(true)
+    setActiveFilters(filters)
 
     try {
-      const results = await searchJobs(filters)
-      setJobs(results)
+      setMatches(await searchJobs(filters))
     } catch (error) {
       console.error('Feil ved søk:', error)
-      setJobs([])
+      setMatches([])
+      setStatusMessage('Noe gikk galt under søket. Prøv igjen.')
     } finally {
       setIsLoading(false)
     }
   }
 
+  const handleSaveSearch = (filters: SearchFilters) => {
+    const suggestedName = filters.query
+      ? `${filters.query} i ${filters.location}`
+      : `Alle stillinger i ${filters.location}`
+
+    const name = window.prompt('Hva vil du kalle søket?', suggestedName)
+    if (name === null) return
+
+    // Dagens treff regnes som allerede sett, slik at varsler bare gjelder
+    // stillinger som dukker opp etter at søket ble lagret.
+    const currentIds = matchJobs(getAllJobs(), filters).map(match => match.job.id)
+    createSavedSearch(name, filters, currentIds)
+
+    setSavedSearches(loadSavedSearches())
+    setStatusMessage(`Søket «${name.trim() || 'Uten navn'}» er lagret. Du får beskjed om nye treff.`)
+  }
+
+  const handleRunSavedSearch = (search: SavedSearch) => {
+    runSearch(search.filters)
+    markJobsAsSeen(search.id, alerts.find(a => a.savedSearchId === search.id)?.jobs.map(j => j.id) ?? [])
+    setSavedSearches(loadSavedSearches())
+    refreshAlerts({ notify: false })
+  }
+
+  const handleDelete = (id: string) => {
+    setSavedSearches(deleteSavedSearch(id))
+    refreshAlerts({ notify: false })
+  }
+
+  const handleToggleNotify = (id: string) => {
+    setSavedSearches(toggleNotifications(id))
+    refreshAlerts({ notify: false })
+  }
+
+  const handleMarkRead = (id: string) => {
+    const alert = alerts.find(a => a.savedSearchId === id)
+    setSavedSearches(markJobsAsSeen(id, alert?.jobs.map(job => job.id) ?? []))
+    refreshAlerts({ notify: false })
+  }
+
+  const handleEnableNotifications = async () => {
+    await requestNotificationPermission()
+    setNotificationState(notificationPermission())
+  }
+
+  const handleSimulateNewJob = () => {
+    const job = publishSimulatedJob()
+    setStatusMessage(
+      job
+        ? `Ny utlysning publisert: «${job.title}» hos ${job.company} i ${job.location}.`
+        : 'Det er ingen flere eksempelstillinger å publisere.'
+    )
+    if (job) refreshAlerts({ notify: true })
+  }
+
   return (
     <div className="min-h-screen bg-gray-50">
-      {/* Header */}
       <header className="bg-white shadow-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-          <h1 className="text-3xl font-bold text-gray-900">
-            🔎 Jobbsøk Norge
-          </h1>
+          <h1 className="text-3xl font-bold text-gray-900">🔎 Jobbsøk Norge</h1>
           <p className="mt-2 text-gray-600">
-            Søk etter jobber i Hamar og resten av Norge
+            Søk etter jobber i Hamar og resten av Norge — og få varsel når nye dukker opp
           </p>
         </div>
       </header>
 
-      {/* Main content */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <SearchBar onSearch={handleSearch} isLoading={isLoading} />
+        {statusMessage && (
+          <div
+            role="status"
+            className="mb-6 flex items-start justify-between gap-4 bg-blue-50 border border-blue-200 text-blue-900 rounded-md px-4 py-3"
+          >
+            <p className="text-sm">{statusMessage}</p>
+            <button
+              type="button"
+              onClick={() => setStatusMessage(null)}
+              aria-label="Lukk melding"
+              className="text-blue-700 hover:text-blue-900"
+            >
+              ×
+            </button>
+          </div>
+        )}
+
+        <SearchBar
+          onSearch={runSearch}
+          onSaveSearch={handleSaveSearch}
+          isLoading={isLoading}
+          canSaveSearch={hasSearched && !isLoading}
+        />
+
+        <SavedSearchPanel
+          savedSearches={savedSearches}
+          alerts={alerts}
+          notificationState={notificationState}
+          onRun={handleRunSavedSearch}
+          onDelete={handleDelete}
+          onToggleNotify={handleToggleNotify}
+          onMarkRead={handleMarkRead}
+          onEnableBrowserNotifications={handleEnableNotifications}
+        />
 
         {hasSearched ? (
-          <JobList jobs={jobs} isLoading={isLoading} />
+          <JobList
+            matches={matches}
+            isLoading={isLoading}
+            searchLocation={activeFilters?.location}
+            newJobIds={newJobIds}
+          />
         ) : (
           <div className="text-center py-12 bg-white rounded-lg shadow-md">
             <div className="text-6xl mb-4">💼</div>
@@ -53,29 +204,31 @@ export default function Home() {
               Velkommen til Jobbsøk Norge
             </h2>
             <p className="text-gray-600 mb-6 max-w-2xl mx-auto">
-              Søk etter jobber i Hamar-området eller andre steder i Norge.
-              Bruk filtrene for å finne stillinger som passer dine interesser og kompetanse.
+              Søk etter jobber i Hamar-området eller andre steder i Norge. Søket leser hele
+              annonsen, ikke bare overskriften.
             </p>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-4xl mx-auto mt-8">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-4xl mx-auto mt-8 text-left">
               <div className="p-6">
                 <div className="text-3xl mb-2">🎯</div>
-                <h3 className="font-semibold text-gray-800 mb-1">Tilpasset søk</h3>
+                <h3 className="font-semibold text-gray-800 mb-1">Finner mer</h3>
                 <p className="text-sm text-gray-600">
-                  Filtrer på fagområde, kompetanse og interesseområder
+                  Søk på «react» finner også stillinger der React bare står i
+                  kompetansekravene.
                 </p>
               </div>
               <div className="p-6">
                 <div className="text-3xl mb-2">📍</div>
-                <h3 className="font-semibold text-gray-800 mb-1">Geografisk søk</h3>
+                <h3 className="font-semibold text-gray-800 mb-1">Ekte områdesøk</h3>
                 <p className="text-sm text-gray-600">
-                  Definer område og radius rundt ønsket arbeidssted
+                  50 km fra Hamar gir treff i Gjøvik, Elverum og Lillehammer. Eller søk i hele
+                  Innlandet.
                 </p>
               </div>
               <div className="p-6">
-                <div className="text-3xl mb-2">🔗</div>
-                <h3 className="font-semibold text-gray-800 mb-1">Flere kilder</h3>
+                <div className="text-3xl mb-2">🔔</div>
+                <h3 className="font-semibold text-gray-800 mb-1">Varsel om nye</h3>
                 <p className="text-sm text-gray-600">
-                  Søk på tvers av Finn.no, Nav.no og andre jobbportaler
+                  Lagre et søk, så sier appen fra når det kommer stillinger som passer.
                 </p>
               </div>
             </div>
@@ -83,15 +236,23 @@ export default function Home() {
         )}
       </main>
 
-      {/* Footer */}
       <footer className="bg-white border-t border-gray-200 mt-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
           <p className="text-center text-gray-600 text-sm">
-            Jobbsøk Norge - Finn din neste jobb i Hamar og omegn
+            Jobbsøk Norge — finn din neste jobb i Hamar og omegn
           </p>
           <p className="text-center text-gray-500 text-xs mt-2">
-            Jobber hentes fra Finn.no, Nav.no og andre kilder
+            Demoversjon med eksempeldata. Se README for kobling mot Finn.no og NAV.
           </p>
+          <div className="text-center mt-4">
+            <button
+              type="button"
+              onClick={handleSimulateNewJob}
+              className="text-xs px-3 py-1.5 border border-gray-300 text-gray-600 rounded hover:bg-gray-50"
+            >
+              🧪 Simuler ny utlysning (for å teste varsling)
+            </button>
+          </div>
         </div>
       </footer>
     </div>

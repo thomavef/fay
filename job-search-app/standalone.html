@@ -6,386 +6,1210 @@
     <title>Jobbsøk Norge - Finn jobber i Hamar og omegn</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
-        body {
-            background: linear-gradient(to bottom, rgb(249, 250, 251), rgb(255, 255, 255));
-            min-height: 100vh;
-        }
+        body { background: linear-gradient(to bottom, rgb(249,250,251), rgb(255,255,255)); min-height: 100vh; }
     </style>
 </head>
 <body class="font-sans">
-    <!-- Header -->
     <header class="bg-white shadow-sm">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
             <h1 class="text-3xl font-bold text-gray-900">🔎 Jobbsøk Norge</h1>
-            <p class="mt-2 text-gray-600">Søk etter jobber i Hamar og resten av Norge</p>
+            <p class="mt-2 text-gray-600">Søk etter jobber i Hamar og resten av Norge — og få varsel når nye dukker opp</p>
         </div>
     </header>
 
-    <!-- Main Content -->
     <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <!-- Search Bar -->
+        <div id="status" class="hidden mb-6 flex items-start justify-between gap-4 bg-blue-50 border border-blue-200 text-blue-900 rounded-md px-4 py-3">
+            <p class="text-sm" id="statusText"></p>
+            <button type="button" id="statusClose" aria-label="Lukk melding" class="text-blue-700 hover:text-blue-900">×</button>
+        </div>
+
         <div class="bg-white rounded-lg shadow-md p-6 mb-8">
             <form id="searchForm">
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-3">
                     <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-2">Søkeord</label>
-                        <input type="text" id="query" placeholder="F.eks. utvikler, sykepleier..."
+                        <label for="query" class="block text-sm font-medium text-gray-700 mb-2">Søkeord</label>
+                        <input type="text" id="query" placeholder="F.eks. react utvikler, sykepleier natt"
                                class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent">
                     </div>
                     <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-2">Sted</label>
-                        <select id="location" class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500">
-                            <option value="Alle">Alle steder</option>
-                            <option value="Hamar" selected>Hamar</option>
-                            <option value="Oslo">Oslo</option>
-                            <option value="Bergen">Bergen</option>
-                            <option value="Trondheim">Trondheim</option>
-                            <option value="Gjøvik">Gjøvik</option>
-                            <option value="Lillehammer">Lillehammer</option>
-                            <option value="Elverum">Elverum</option>
-                        </select>
+                        <label for="location" class="block text-sm font-medium text-gray-700 mb-2">Sted eller område</label>
+                        <input type="text" id="location" list="placeOptions" value="Hamar" placeholder="Hamar, Innlandet, Alle …"
+                               class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                        <datalist id="placeOptions"></datalist>
                     </div>
                     <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-2">Radius</label>
-                        <select id="radius" class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500">
+                        <label for="radius" class="block text-sm font-medium text-gray-700 mb-2">Radius</label>
+                        <select id="radius" class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100 disabled:text-gray-400">
                             <option value="10">10 km</option>
                             <option value="25">25 km</option>
                             <option value="50" selected>50 km</option>
                             <option value="100">100 km</option>
                             <option value="200">200 km</option>
                         </select>
+                        <p id="radiusNote" class="mt-1 text-xs text-gray-500 hidden"></p>
                     </div>
                 </div>
 
-                <button type="button" id="toggleFilters" class="text-blue-600 hover:text-blue-800 font-medium mb-4">
-                    ▶ Vis flere filtre
-                </button>
+                <p class="text-xs text-gray-500 mb-4">
+                    Søket leser hele annonsen – også kompetansekrav og beskrivelse. Skrivefeil og
+                    bøyninger tolereres, og «utvikler» finner også «programmerer».
+                </p>
+
+                <button type="button" id="toggleFilters" class="text-blue-600 hover:text-blue-800 font-medium mb-4">▶ Vis flere filtre</button>
 
                 <div id="advancedFilters" class="border-t pt-4 mb-4 hidden">
-                    <label class="block text-sm font-medium text-gray-700 mb-2">Fagområder</label>
-                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2" id="categories"></div>
+                    <div class="mb-4">
+                        <label for="employmentType" class="block text-sm font-medium text-gray-700 mb-2">Stillingstype</label>
+                        <select id="employmentType" class="w-full md:w-1/3 px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500">
+                            <option value="">Alle typer</option>
+                            <option value="full-time">Heltid</option>
+                            <option value="part-time">Deltid</option>
+                            <option value="contract">Vikariat</option>
+                            <option value="internship">Lærling/Praktikant</option>
+                        </select>
+                    </div>
+                    <fieldset>
+                        <legend class="block text-sm font-medium text-gray-700 mb-2">Fagområder</legend>
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2" id="categories"></div>
+                    </fieldset>
                 </div>
 
-                <button type="submit" class="w-full md:w-auto px-8 py-3 bg-blue-600 text-white font-semibold rounded-md hover:bg-blue-700 transition-colors">
-                    🔍 Søk etter jobber
-                </button>
+                <div class="flex flex-wrap gap-3">
+                    <button type="submit" class="px-8 py-3 bg-blue-600 text-white font-semibold rounded-md hover:bg-blue-700 transition-colors">🔍 Søk etter jobber</button>
+                    <button type="button" id="saveSearch" disabled
+                            class="px-6 py-3 border-2 border-blue-600 text-blue-600 font-semibold rounded-md hover:bg-blue-50 disabled:border-gray-300 disabled:text-gray-400 disabled:cursor-not-allowed transition-colors">
+                        🔔 Lagre søk og varsle meg
+                    </button>
+                </div>
+
+                <div id="selectedCategories" class="mt-4 flex flex-wrap gap-2"></div>
             </form>
         </div>
 
-        <!-- Results -->
+        <aside id="savedPanel" class="bg-white rounded-lg shadow-md p-6 mb-8"></aside>
+
         <div id="results"></div>
     </main>
 
-    <!-- Footer -->
     <footer class="bg-white border-t border-gray-200 mt-12">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-            <p class="text-center text-gray-600 text-sm">Jobbsøk Norge - Finn din neste jobb i Hamar og omegn</p>
-            <p class="text-center text-gray-500 text-xs mt-2">Demonstrasjonsversjon med eksempeldata</p>
+            <p class="text-center text-gray-600 text-sm">Jobbsøk Norge — finn din neste jobb i Hamar og omegn</p>
+            <p class="text-center text-gray-500 text-xs mt-2">Demoversjon med eksempeldata</p>
+            <div class="text-center mt-4">
+                <button type="button" id="simulateJob" class="text-xs px-3 py-1.5 border border-gray-300 text-gray-600 rounded hover:bg-gray-50">
+                    🧪 Simuler ny utlysning (for å teste varsling)
+                </button>
+            </div>
         </div>
     </footer>
 
-    <script>
-        // Mock job data
-        const MOCK_JOBS = [
-            {
-                id: '1',
-                title: 'Full Stack Utvikler',
-                company: 'Hamar Tech AS',
-                location: 'Hamar',
-                description: 'Vi søker en erfaren full stack utvikler til å jobbe med moderne webløsninger. Du vil jobbe med React, Node.js, og TypeScript i et spennende team.',
-                url: 'https://www.finn.no/job/fulltime/ad.html?finnkode=123456',
-                publishedDate: '2026-01-20',
-                deadline: '2026-02-15',
-                source: 'finn',
-                categories: ['IT og Teknologi', 'Utvikling']
-            },
-            {
-                id: '2',
-                title: 'Sykepleier',
-                company: 'Hamar Kommune',
-                location: 'Hamar',
-                description: 'Hamar kommune søker sykepleier til hjemmetjenesten. Du vil jobbe med eldre og personer med behov for hjelp i hjemmet.',
-                url: 'https://arbeidsplassen.nav.no/stillinger/stilling/123456',
-                publishedDate: '2026-01-18',
-                deadline: '2026-02-10',
-                source: 'nav',
-                categories: ['Helse og Omsorg', 'Sykepleie']
-            },
-            {
-                id: '3',
-                title: 'Prosjektleder IT',
-                company: 'Digital Solutions Norge',
-                location: 'Gjøvik',
-                description: 'Vi søker en erfaren IT-prosjektleder som kan lede agile team og drive digitale transformasjonsprosjekter for våre kunder.',
-                url: 'https://www.finn.no/job/fulltime/ad.html?finnkode=234567',
-                publishedDate: '2026-01-22',
-                deadline: '2026-03-01',
-                source: 'finn',
-                categories: ['IT og Teknologi', 'Prosjektledelse']
-            },
-            {
-                id: '4',
-                title: 'Lærer i Norsk',
-                company: 'Hamar Videregående Skole',
-                location: 'Hamar',
-                description: 'Hamar videregående søker norsk lærer til fast stilling. Godkjent lærerutdanning er et krav.',
-                url: 'https://www.finn.no/job/fulltime/ad.html?finnkode=345678',
-                publishedDate: '2026-01-15',
-                deadline: '2026-02-05',
-                source: 'finn',
-                categories: ['Undervisning og Pedagogikk', 'Videregående']
-            },
-            {
-                id: '5',
-                title: 'Regnskapsfører',
-                company: 'Hamar Regnskap AS',
-                location: 'Hamar',
-                description: 'Etablert regnskapsfirma søker autorisert regnskapsfører. Du vil ha ansvar for et variert kundespekter innen SMB.',
-                url: 'https://www.finn.no/job/fulltime/ad.html?finnkode=456789',
-                publishedDate: '2026-01-19',
-                deadline: '2026-02-20',
-                source: 'finn',
-                categories: ['Økonomi og Finans', 'Regnskap']
-            },
-            {
-                id: '6',
-                title: 'Utvikler innen AI/ML',
-                company: 'Innovation Labs Norway',
-                location: 'Lillehammer',
-                description: 'Spennende mulighet for en AI/ML-utvikler til å jobbe med maskinlæring og kunstig intelligens. Erfaring med Python, TensorFlow og PyTorch er ønskelig.',
-                url: 'https://www.finn.no/job/fulltime/ad.html?finnkode=567890',
-                publishedDate: '2026-01-21',
-                deadline: '2026-02-28',
-                source: 'finn',
-                categories: ['IT og Teknologi', 'AI/ML']
-            },
-            {
-                id: '7',
-                title: 'Vernepleier',
-                company: 'Hedmark Omsorg',
-                location: 'Elverum',
-                description: 'Vi søker vernepleier til bofellesskap for utviklingshemmede. Fagutdanning som vernepleier er krav.',
-                url: 'https://arbeidsplassen.nav.no/stillinger/stilling/234567',
-                publishedDate: '2026-01-17',
-                deadline: '2026-02-12',
-                source: 'nav',
-                categories: ['Helse og Omsorg']
-            },
-            {
-                id: '8',
-                title: 'Selger B2B',
-                company: 'Tech Sales AS',
-                location: 'Hamar',
-                description: 'Erfaren selger søkes til B2B-salg av IT-løsninger. Du vil jobbe med bedriftskunder i Innlandet-regionen.',
-                url: 'https://www.finn.no/job/fulltime/ad.html?finnkode=678901',
-                publishedDate: '2026-01-16',
-                deadline: '2026-02-15',
-                source: 'finn',
-                categories: ['Salg og Markedsføring', 'B2B Salg']
-            },
-            {
-                id: '9',
-                title: 'Frontend Utvikler',
-                company: 'WebDesign Norway',
-                location: 'Gjøvik',
-                description: 'Vi søker frontend-utvikler med god erfaring i React og moderne CSS. Du vil jobbe med spennende webprosjekter for både offentlige og private kunder.',
-                url: 'https://www.finn.no/job/fulltime/ad.html?finnkode=789012',
-                publishedDate: '2026-01-23',
-                deadline: '2026-02-25',
-                source: 'finn',
-                categories: ['IT og Teknologi', 'Utvikling']
-            },
-            {
-                id: '10',
-                title: 'Barnehagelærer',
-                company: 'Barnehagen Eventyrskogen',
-                location: 'Hamar',
-                description: 'Trivelig barnehage søker barnehagelærer. Vi har fokus på lek, læring og gode relasjoner.',
-                url: 'https://www.finn.no/job/fulltime/ad.html?finnkode=890123',
-                publishedDate: '2026-01-14',
-                deadline: '2026-02-08',
-                source: 'finn',
-                categories: ['Undervisning og Pedagogikk', 'Barnehage']
-            }
-        ];
+<script>
+'use strict';
 
-        const CATEGORIES = [
-            'IT og Teknologi',
-            'Helse og Omsorg',
-            'Ingeniør og Teknisk',
-            'Undervisning og Pedagogikk',
-            'Økonomi og Finans',
-            'Salg og Markedsføring',
-            'Service og Kundeservice',
-            'Transport og Logistikk',
-            'Kreative Yrker',
-            'Ledelse og Administrasjon'
-        ];
+/* =========================================================================
+ * 1. SØKEMOTOR
+ *
+ * Deler søket i enkeltord som matches hver for seg mot alle felter i
+ * annonsen. Erstatter det gamle søket, som krevde at hele søkestrengen
+ * sto ordrett i ett felt – «frontend utvikler» ga da null treff.
+ * ====================================================================== */
 
-        let selectedCategories = [];
+const STOPWORDS = new Set(['og','i','pa','for','med','en','et','til','av','som','er','the','a','an','of','in','om','den','det','de','du','vi','jobb','stilling']);
 
-        // Initialize categories
-        const categoriesContainer = document.getElementById('categories');
-        CATEGORIES.forEach(cat => {
-            const label = document.createElement('label');
-            label.className = 'flex items-center space-x-2 cursor-pointer hover:bg-gray-50 p-2 rounded';
-            label.innerHTML = `
-                <input type="checkbox" value="${cat}" class="rounded text-blue-600 category-checkbox">
-                <span class="text-sm">${cat}</span>
-            `;
-            categoriesContainer.appendChild(label);
-        });
+const SYNONYM_GROUPS = [
+  ['utvikler','developer','programmerer','koder','utvikling','software','systemutvikler'],
+  ['frontend','klientside','react','vue','angular','javascript','typescript'],
+  ['backend','serverside','api','node','java','python','kotlin'],
+  ['fullstack','full-stack'],
+  ['sykepleier','nurse','pleier','spesialsykepleier'],
+  ['helsefagarbeider','omsorgsarbeider','hjelpepleier','omsorg'],
+  ['lege','fastlege','legevakt','doctor'],
+  ['vernepleier','miljøterapeut','miljøarbeider'],
+  ['lærer','teacher','pedagog','undervisning','adjunkt','lektor'],
+  ['barnehagelærer','førskolelærer','pedagogisk','barnehage'],
+  ['ingeniør','sivilingeniør','engineer','teknisk'],
+  ['elektriker','elektro','elektrofag','automatiker'],
+  ['regnskap','regnskapsfører','økonomi','controller','revisor','revisjon','accounting'],
+  ['selger','salg','sales','kundeansvarlig','kundekonsulent'],
+  ['leder','manager','sjef','ledelse','avdelingsleder'],
+  ['prosjektleder','prosjektledelse','scrum','teamleder'],
+  ['designer','design','ux','ui','grafisk','interaksjonsdesign'],
+  ['analytiker','analyse','dataanalytiker','analyst','innsikt'],
+  ['ai','ml','maskinlæring','kunstig','intelligens'],
+  ['sikkerhet','security','informasjonssikkerhet','cybersikkerhet'],
+  ['drift','devops','sysadmin','systemadministrator','infrastruktur','sky','cloud'],
+  ['support','brukerstøtte','helpdesk','servicedesk','kundeservice'],
+  ['sjåfør','yrkessjåfør','transport','driver'],
+  ['lager','logistikk','lagermedarbeider','logistics'],
+  ['hr','personal','rekruttering'],
+  ['markedsføring','marketing','kommunikasjon','marked'],
+  ['vikariat','vikar','engasjement','midlertidig'],
+  ['lærling','praktikant','trainee','internship','nyutdannet'],
+  ['hjemmekontor','remote','hybrid','fjernarbeid'],
+  ['bygg','anlegg','entreprenør','byggeleder'],
+];
 
-        // Toggle filters
-        document.getElementById('toggleFilters').addEventListener('click', function() {
-            const filters = document.getElementById('advancedFilters');
-            const isHidden = filters.classList.contains('hidden');
-            filters.classList.toggle('hidden');
-            this.textContent = isHidden ? '▼ Skjul filtre' : '▶ Vis flere filtre';
-        });
+/** Små bokstaver, æøå til ae/o/a, bort med tegnsetting. */
+function normalize(text) {
+  return String(text || '')
+    .toLowerCase()
+    .replace(/æ/g, 'ae').replace(/ø/g, 'o').replace(/å/g, 'a')
+    .normalize('NFD').replace(/\p{Diacritic}/gu, '')
+    .replace(/[^a-z0-9+#\s-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
-        // Handle category selection
-        document.querySelectorAll('.category-checkbox').forEach(checkbox => {
-            checkbox.addEventListener('change', function() {
-                if (this.checked) {
-                    selectedCategories.push(this.value);
-                } else {
-                    selectedCategories = selectedCategories.filter(c => c !== this.value);
-                }
-            });
-        });
+const SYNONYM_INDEX = (function () {
+  const index = new Map();
+  for (const group of SYNONYM_GROUPS) {
+    const words = group.flatMap(w => normalize(w).split(' ')).filter(w => w.length >= 2);
+    for (const word of words) {
+      const existing = index.get(word) || new Set();
+      words.forEach(w => existing.add(w));
+      index.set(word, existing);
+    }
+  }
+  return index;
+})();
 
-        // Search function
-        function searchJobs() {
-            const query = document.getElementById('query').value.toLowerCase();
-            const location = document.getElementById('location').value;
+function tokenize(text) {
+  return Array.from(new Set(
+    normalize(text).split(' ').filter(w => w.length >= 2 && !STOPWORDS.has(w))
+  ));
+}
 
-            let results = [...MOCK_JOBS];
+/** Fjerner norske bøyningsendelser: «utvikler» og «utvikling» blir samme stamme. */
+function stem(word) {
+  const suffixes = ['ingene','inger','ingen','ing','enes','ene','ers','ere','ens','er','en','et','e','s'];
+  for (const suffix of suffixes) {
+    if (word.endsWith(suffix) && word.length - suffix.length >= 4) {
+      return word.slice(0, -suffix.length);
+    }
+  }
+  return word;
+}
 
-            // Filter by query
-            if (query) {
-                results = results.filter(job =>
-                    job.title.toLowerCase().includes(query) ||
-                    job.description.toLowerCase().includes(query) ||
-                    job.company.toLowerCase().includes(query)
-                );
-            }
+/** Levenshtein-avstand, avbrutt når den overstiger max. */
+function editDistance(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let previous = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const current = [i];
+    let rowMin = i;
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      const value = Math.min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + cost);
+      current.push(value);
+      rowMin = Math.min(rowMin, value);
+    }
+    if (rowMin > max) return max + 1;
+    previous = current;
+  }
+  return previous[b.length];
+}
 
-            // Filter by location
-            if (location && location !== 'Alle') {
-                results = results.filter(job =>
-                    job.location.toLowerCase().includes(location.toLowerCase())
-                );
-            }
+/** Hvor godt ett søkeord matcher ett ord fra annonsen (0 = ikke treff, 1 = eksakt). */
+function wordSimilarity(queryWord, docWord) {
+  if (queryWord === docWord) return 1;
 
-            // Filter by categories
-            if (selectedCategories.length > 0) {
-                results = results.filter(job =>
-                    job.categories.some(cat =>
-                        selectedCategories.some(filterCat =>
-                            cat.toLowerCase().includes(filterCat.toLowerCase())
-                        )
-                    )
-                );
-            }
+  const queryStem = stem(queryWord);
+  const docStem = stem(docWord);
+  if (queryStem === docStem) return 0.95;
 
-            displayResults(results);
+  if (queryWord.length >= 4 && docWord.includes(queryWord)) return 0.8;
+  if (queryStem.length >= 4 && docStem.startsWith(queryStem)) return 0.8;
+
+  // Skrivefeil – krever samme forbokstav for å unngå tilfeldige treff
+  if (queryWord.length >= 5 && docWord.length >= 5 && queryWord[0] === docWord[0]) {
+    const tolerance = queryWord.length >= 8 ? 2 : 1;
+    if (editDistance(queryWord, docWord, tolerance) <= tolerance) return 0.7;
+  }
+
+  return 0;
+}
+
+const FIELD_WEIGHTS = { title: 12, categories: 7, keywords: 6, requirements: 5, company: 4, location: 3, description: 2 };
+const FIELD_LABELS = { title: 'tittel', categories: 'fagområde', keywords: 'stikkord', requirements: 'kompetansekrav', company: 'arbeidsgiver', location: 'sted', description: 'beskrivelse' };
+
+function fieldTokens(job) {
+  return {
+    title: tokenize(job.title),
+    categories: tokenize((job.categories || []).join(' ')),
+    keywords: tokenize((job.keywords || []).join(' ')),
+    requirements: tokenize((job.requirements || []).join(' ')),
+    company: tokenize(job.company),
+    location: tokenize(job.location + ' ' + (job.region || '')),
+    description: tokenize(job.description),
+  };
+}
+
+function scoreJob(job, queryTokens) {
+  if (queryTokens.length === 0) {
+    return { job: job, score: 0, matchedFields: [], coverage: 1, isPartial: false };
+  }
+
+  const fields = fieldTokens(job);
+  const matchedFields = new Set();
+  let totalScore = 0;
+  let matchedTokenCount = 0;
+
+  for (const queryToken of queryTokens) {
+    const related = SYNONYM_INDEX.get(queryToken) || SYNONYM_INDEX.get(stem(queryToken));
+    let bestScore = 0;
+    let bestField = null;
+
+    for (const fieldName of Object.keys(FIELD_WEIGHTS)) {
+      const weight = FIELD_WEIGHTS[fieldName];
+      for (const docWord of fields[fieldName]) {
+        let similarity = wordSimilarity(queryToken, docWord);
+        if (similarity === 0 && related) {
+          for (const synonym of related) {
+            if (synonym === queryToken) continue;
+            const synonymSimilarity = wordSimilarity(synonym, docWord);
+            if (synonymSimilarity > 0) similarity = Math.max(similarity, synonymSimilarity * 0.6);
+          }
         }
+        if (similarity === 0) continue;
 
-        // Display results
-        function displayResults(jobs) {
-            const resultsContainer = document.getElementById('results');
+        const fieldScore = similarity * weight;
+        if (fieldScore > bestScore) { bestScore = fieldScore; bestField = fieldName; }
+      }
+    }
 
-            if (jobs.length === 0) {
-                resultsContainer.innerHTML = `
-                    <div class="text-center py-12 bg-white rounded-lg shadow-md">
-                        <div class="text-6xl mb-4">🔍</div>
-                        <h3 class="text-xl font-semibold text-gray-800 mb-2">Ingen jobber funnet</h3>
-                        <p class="text-gray-600">Prøv å justere søkekriteriene dine for å finne flere resultater.</p>
-                    </div>
-                `;
-                return;
-            }
+    if (bestScore > 0 && bestField) {
+      totalScore += bestScore;
+      matchedFields.add(bestField);
+      matchedTokenCount++;
+    }
+  }
 
-            let html = `
-                <div class="mb-4">
-                    <p class="text-gray-700">Viser <span class="font-semibold">${jobs.length}</span> ${jobs.length === 1 ? 'stilling' : 'stillinger'}</p>
-                </div>
-                <div class="space-y-4">
-            `;
+  if (matchedTokenCount === 0) return null;
 
-            jobs.forEach(job => {
-                const sourceColor = job.source === 'finn' ? 'bg-blue-100 text-blue-800' : 'bg-red-100 text-red-800';
-                const sourceName = job.source === 'finn' ? 'Finn.no' : 'Nav.no';
-                const publishedDate = new Date(job.publishedDate);
-                const deadline = job.deadline ? new Date(job.deadline).toLocaleDateString('no-NO') : null;
+  // Bonus når hele søkefrasen står ordrett i tittelen
+  if (normalize(job.title).includes(queryTokens.join(' '))) totalScore += 15;
 
-                html += `
-                    <div class="bg-white rounded-lg shadow-md hover:shadow-lg transition-shadow p-6 border border-gray-200">
-                        <div class="flex justify-between items-start mb-3">
-                            <div class="flex-1">
-                                <h3 class="text-xl font-semibold text-gray-900 mb-1">${job.title}</h3>
-                                <p class="text-lg text-gray-700 mb-1">${job.company}</p>
-                                <p class="text-sm text-gray-600">📍 ${job.location}</p>
-                            </div>
-                            <span class="inline-block px-3 py-1 rounded-full text-xs font-medium ${sourceColor}">${sourceName}</span>
-                        </div>
-                        <p class="text-gray-700 mb-4">${job.description}</p>
-                        <div class="flex flex-wrap gap-2 mb-4">
-                            ${job.categories.map(cat => `<span class="inline-block px-2 py-1 rounded text-xs bg-gray-100 text-gray-700">${cat}</span>`).join('')}
-                        </div>
-                        <div class="flex justify-between items-center pt-4 border-t border-gray-200">
-                            <div class="text-sm text-gray-600">
-                                <span>Publisert: ${publishedDate.toLocaleDateString('no-NO')}</span>
-                                ${deadline ? `<span class="ml-4">Søknadsfrist: ${deadline}</span>` : ''}
-                            </div>
-                            <a href="${job.url}" target="_blank" rel="noopener noreferrer"
-                               class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors text-sm font-medium">
-                                Se stilling →
-                            </a>
-                        </div>
-                    </div>
-                `;
-            });
+  const coverage = matchedTokenCount / queryTokens.length;
 
-            html += '</div>';
-            resultsContainer.innerHTML = html;
-        }
+  return {
+    job: job,
+    score: Math.round(totalScore * 10) / 10,
+    matchedFields: Array.from(matchedFields).map(f => FIELD_LABELS[f]),
+    coverage: coverage,
+    isPartial: coverage < 1,
+  };
+}
 
-        // Handle form submission
-        document.getElementById('searchForm').addEventListener('submit', function(e) {
-            e.preventDefault();
-            searchJobs();
-        });
+/** Rangerer stillinger. Fulle treff først, delvise treff beholdes nederst. */
+function rankJobs(jobs, query) {
+  const queryTokens = tokenize(query);
 
-        // Show welcome message on load
-        document.getElementById('results').innerHTML = `
-            <div class="text-center py-12 bg-white rounded-lg shadow-md">
-                <div class="text-6xl mb-4">💼</div>
-                <h2 class="text-2xl font-semibold text-gray-800 mb-2">Velkommen til Jobbsøk Norge</h2>
-                <p class="text-gray-600 mb-6 max-w-2xl mx-auto">
-                    Søk etter jobber i Hamar-området eller andre steder i Norge.
-                    Bruk filtrene for å finne stillinger som passer dine interesser og kompetanse.
-                </p>
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-4xl mx-auto mt-8">
-                    <div class="p-6">
-                        <div class="text-3xl mb-2">🎯</div>
-                        <h3 class="font-semibold text-gray-800 mb-1">Tilpasset søk</h3>
-                        <p class="text-sm text-gray-600">Filtrer på fagområde og kompetanse</p>
-                    </div>
-                    <div class="p-6">
-                        <div class="text-3xl mb-2">📍</div>
-                        <h3 class="font-semibold text-gray-800 mb-1">Geografisk søk</h3>
-                        <p class="text-sm text-gray-600">Definer område og radius</p>
-                    </div>
-                    <div class="p-6">
-                        <div class="text-3xl mb-2">🔗</div>
-                        <h3 class="font-semibold text-gray-800 mb-1">Flere kilder</h3>
-                        <p class="text-sm text-gray-600">Søk på tvers av Finn.no og Nav.no</p>
-                    </div>
-                </div>
-            </div>
-        `;
-    </script>
+  if (queryTokens.length === 0) {
+    return jobs.map(job => ({ job: job, score: 0, matchedFields: [], coverage: 1, isPartial: false }));
+  }
+
+  return jobs
+    .map(job => scoreJob(job, queryTokens))
+    .filter(match => match !== null)
+    .sort((a, b) => (b.coverage !== a.coverage) ? b.coverage - a.coverage : b.score - a.score);
+}
+
+/* =========================================================================
+ * 2. GEOGRAFI
+ *
+ * Ekte koordinater, slik at radius faktisk filtrerer. Tidligere ble
+ * radiusfeltet aldri brukt i søket.
+ * ====================================================================== */
+
+const PLACES = {
+  Hamar: { lat: 60.7945, lon: 11.068 }, Stange: { lat: 60.69, lon: 11.185 },
+  Brumunddal: { lat: 60.88, lon: 10.94 }, Moelv: { lat: 60.93, lon: 10.7 },
+  'Løten': { lat: 60.81, lon: 11.34 }, Elverum: { lat: 60.8819, lon: 11.5623 },
+  'Gjøvik': { lat: 60.7957, lon: 10.6915 }, Lillehammer: { lat: 61.1153, lon: 10.4662 },
+  Raufoss: { lat: 60.7256, lon: 10.6136 }, Rena: { lat: 61.1333, lon: 11.3667 },
+  Kongsvinger: { lat: 60.1904, lon: 11.9944 }, Tynset: { lat: 62.2775, lon: 10.7767 },
+  Fagernes: { lat: 60.9878, lon: 9.2308 }, Otta: { lat: 61.7714, lon: 9.5386 },
+  Oslo: { lat: 59.9139, lon: 10.7522 }, 'Lillestrøm': { lat: 59.9558, lon: 11.0494 },
+  Jessheim: { lat: 60.1403, lon: 11.1751 }, Eidsvoll: { lat: 60.3306, lon: 11.2606 },
+  'Bærum': { lat: 59.8939, lon: 10.5464 }, Asker: { lat: 59.8331, lon: 10.4344 },
+  Drammen: { lat: 59.7439, lon: 10.2045 }, Kongsberg: { lat: 59.6686, lon: 9.6503 },
+  'Hønefoss': { lat: 60.1683, lon: 10.2578 }, Fredrikstad: { lat: 59.2181, lon: 10.9298 },
+  Sarpsborg: { lat: 59.2839, lon: 11.1096 }, Moss: { lat: 59.434, lon: 10.6577 },
+  Halden: { lat: 59.1294, lon: 11.3875 }, 'Tønsberg': { lat: 59.2674, lon: 10.4076 },
+  Sandefjord: { lat: 59.1313, lon: 10.2166 }, Larvik: { lat: 59.0533, lon: 10.0294 },
+  Skien: { lat: 59.2096, lon: 9.609 }, Porsgrunn: { lat: 59.1408, lon: 9.6561 },
+  Kristiansand: { lat: 58.1467, lon: 7.9956 }, Arendal: { lat: 58.4616, lon: 8.7724 },
+  Stavanger: { lat: 58.97, lon: 5.7331 }, Sandnes: { lat: 58.8524, lon: 5.7352 },
+  Haugesund: { lat: 59.4136, lon: 5.268 }, Bergen: { lat: 60.3913, lon: 5.3221 },
+  'Ålesund': { lat: 62.4722, lon: 6.1549 }, Molde: { lat: 62.7375, lon: 7.1591 },
+  Trondheim: { lat: 63.4305, lon: 10.3951 }, Steinkjer: { lat: 64.0148, lon: 11.4954 },
+  'Bodø': { lat: 67.2804, lon: 14.4049 }, 'Tromsø': { lat: 69.6492, lon: 18.9553 },
+  Alta: { lat: 69.9689, lon: 23.2717 },
+};
+
+const REGIONS = {
+  Innlandet: ['Hamar','Stange','Brumunddal','Moelv','Løten','Elverum','Gjøvik','Lillehammer','Raufoss','Rena','Kongsvinger','Tynset','Fagernes','Otta'],
+  Oslo: ['Oslo'],
+  Akershus: ['Lillestrøm','Jessheim','Eidsvoll','Bærum','Asker'],
+  'Østfold': ['Fredrikstad','Sarpsborg','Moss','Halden'],
+  Buskerud: ['Drammen','Kongsberg','Hønefoss'],
+  Vestfold: ['Tønsberg','Sandefjord','Larvik'],
+  Telemark: ['Skien','Porsgrunn'],
+  Agder: ['Kristiansand','Arendal'],
+  Rogaland: ['Stavanger','Sandnes','Haugesund'],
+  Vestland: ['Bergen'],
+  'Møre og Romsdal': ['Ålesund','Molde'],
+  'Trøndelag': ['Trondheim','Steinkjer'],
+  Nordland: ['Bodø'],
+  'Troms og Finnmark': ['Tromsø','Alta'],
+};
+
+function getCoordinates(place) {
+  if (!place) return null;
+  const target = normalize(place);
+  for (const name of Object.keys(PLACES)) {
+    if (normalize(name) === target) return PLACES[name];
+  }
+  return null;
+}
+
+function isRegion(name) {
+  const target = normalize(name);
+  return Object.keys(REGIONS).some(region => normalize(region) === target);
+}
+
+/** Avstand i km mellom to punkter (haversine). */
+function distanceKm(from, to) {
+  const R = 6371;
+  const toRad = deg => deg * Math.PI / 180;
+  const dLat = toRad(to.lat - from.lat);
+  const dLon = toRad(to.lon - from.lon);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(from.lat)) * Math.cos(toRad(to.lat)) * Math.sin(dLon / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function distanceToPlace(searchPlace, jobPlace) {
+  const from = getCoordinates(searchPlace);
+  const to = getCoordinates(jobPlace);
+  if (!from || !to) return null;
+  return Math.round(distanceKm(from, to));
+}
+
+/** Hele landet, en hel region, eller et sted med radius. */
+function isWithinArea(jobPlace, searchPlace, radius) {
+  if (!searchPlace || normalize(searchPlace) === normalize('Alle')) return true;
+
+  if (isRegion(searchPlace)) {
+    const target = normalize(searchPlace);
+    const regionName = Object.keys(REGIONS).find(r => normalize(r) === target);
+    return REGIONS[regionName].some(p => normalize(p) === normalize(jobPlace));
+  }
+
+  const distance = distanceToPlace(searchPlace, jobPlace);
+  if (distance === null) return normalize(jobPlace).includes(normalize(searchPlace));
+  return distance <= radius;
+}
+
+/* =========================================================================
+ * 3. STILLINGSDATA
+ * ====================================================================== */
+
+const JOB_CATEGORIES = ['IT og Teknologi','Ingeniør og Teknisk','Helse og Omsorg','Undervisning og Pedagogikk','Økonomi og Finans','Salg og Markedsføring','Service og Kundeservice','Transport og Logistikk','Kreative Yrker','Ledelse og Administrasjon'];
+
+const JOBS = [
+  { id:'1', title:'Full Stack Utvikler', company:'Hamar Tech AS', location:'Hamar', region:'Innlandet',
+    description:'Vi søker en erfaren full stack utvikler til å jobbe med moderne webløsninger for kunder i hele Innlandet. Du blir del av et team på åtte som setter pris på god kodekvalitet og korte beslutningsveier. Vi tilbyr fleksibel arbeidstid og mulighet for hjemmekontor to dager i uken.',
+    url:'https://www.finn.no/job/fulltime/ad.html?finnkode=123456', publishedDate:'2026-09-07', deadline:'2026-10-05', source:'finn',
+    categories:['IT og Teknologi','Utvikling'], employmentType:'full-time', sector:'Privat',
+    keywords:['React','TypeScript','Node.js','PostgreSQL','hjemmekontor'],
+    requirements:['Bachelor eller master i informatikk','Minst 3 års erfaring med webutvikling','God muntlig og skriftlig norsk'] },
+
+  { id:'2', title:'Sykepleier til hjemmetjenesten', company:'Hamar Kommune', location:'Hamar', region:'Innlandet',
+    description:'Hamar kommune søker sykepleier til hjemmetjenesten. Du vil jobbe med eldre og personer med behov for hjelp i hjemmet, i tett samarbeid med fastleger og pårørende. Turnus med arbeid hver tredje helg.',
+    url:'https://arbeidsplassen.nav.no/stillinger/stilling/123456', publishedDate:'2026-09-05', deadline:'2026-09-30', source:'nav',
+    categories:['Helse og Omsorg','Sykepleie'], employmentType:'full-time', sector:'Offentlig',
+    keywords:['hjemmetjeneste','turnus','eldreomsorg'],
+    requirements:['Autorisasjon som sykepleier','Førerkort klasse B','Erfaring fra kommunehelsetjenesten er en fordel'] },
+
+  { id:'3', title:'Prosjektleder IT', company:'Digital Solutions Norge', location:'Gjøvik', region:'Innlandet',
+    description:'Vi søker en erfaren IT-prosjektleder som kan lede smidige team og drive digitale transformasjonsprosjekter for offentlige kunder. Du har ansvar for framdrift, budsjett og dialog med kunde.',
+    url:'https://www.finn.no/job/fulltime/ad.html?finnkode=234567', publishedDate:'2026-09-02', deadline:'2026-10-01', source:'finn',
+    categories:['IT og Teknologi','Prosjektledelse'], employmentType:'full-time', sector:'Privat',
+    keywords:['Scrum','Jira','smidig','kundedialog'],
+    requirements:['Erfaring som prosjektleder i IT-prosjekter','Sertifisering i Scrum eller Prince2 er en fordel'] },
+
+  { id:'4', title:'Lærer i norsk og samfunnsfag', company:'Hamar Katedralskole', location:'Hamar', region:'Innlandet',
+    description:'Hamar katedralskole søker lærer i norsk og samfunnsfag til fast stilling fra januar. Du blir del av et stort fagmiljø med god delingskultur.',
+    url:'https://www.finn.no/job/fulltime/ad.html?finnkode=345678', publishedDate:'2026-08-28', deadline:'2026-09-25', source:'finn',
+    categories:['Undervisning og Pedagogikk','Videregående'], employmentType:'full-time', sector:'Offentlig',
+    keywords:['norsk','samfunnsfag','videregående'],
+    requirements:['Godkjent lærerutdanning','Undervisningskompetanse i norsk','Politiattest'] },
+
+  { id:'5', title:'Autorisert regnskapsfører', company:'Hamar Regnskap AS', location:'Hamar', region:'Innlandet',
+    description:'Etablert regnskapsfirma søker autorisert regnskapsfører. Du får ansvar for et variert kundespekter innen små og mellomstore bedrifter, med alt fra løpende bokføring til årsoppgjør.',
+    url:'https://www.finn.no/job/fulltime/ad.html?finnkode=456789', publishedDate:'2026-09-01', deadline:'2026-09-28', source:'finn',
+    categories:['Økonomi og Finans','Regnskap'], employmentType:'full-time', sector:'Privat',
+    keywords:['årsoppgjør','bokføring','Tripletex','MVA'],
+    requirements:['Autorisasjon som regnskapsfører','Erfaring med årsoppgjør'] },
+
+  { id:'6', title:'Utvikler innen maskinlæring', company:'Innovation Labs Norway', location:'Lillehammer', region:'Innlandet',
+    description:'Spennende mulighet for deg som vil jobbe med maskinlæring og kunstig intelligens i praksis. Vi bygger modeller for prediksjon i landbruk og industri, og har tett samarbeid med NTNU.',
+    url:'https://www.finn.no/job/fulltime/ad.html?finnkode=567890', publishedDate:'2026-09-06', deadline:'2026-10-10', source:'finn',
+    categories:['IT og Teknologi','AI/ML'], employmentType:'full-time', sector:'Privat',
+    keywords:['Python','TensorFlow','PyTorch','maskinlæring','MLOps'],
+    requirements:['Master innen informatikk, matematikk eller statistikk','Erfaring med Python og maskinlæringsrammeverk'] },
+
+  { id:'7', title:'Vernepleier i bofellesskap', company:'Hedmark Omsorg', location:'Elverum', region:'Innlandet',
+    description:'Vi søker vernepleier til bofellesskap for personer med utviklingshemming. Du jobber miljøterapeutisk og bidrar til at beboerne får en meningsfull hverdag.',
+    url:'https://arbeidsplassen.nav.no/stillinger/stilling/234567', publishedDate:'2026-08-30', deadline:'2026-09-27', source:'nav',
+    categories:['Helse og Omsorg'], employmentType:'full-time', sector:'Offentlig',
+    keywords:['miljøterapi','bofellesskap','målrettet miljøarbeid'],
+    requirements:['Utdanning som vernepleier','Politiattest','Førerkort klasse B'] },
+
+  { id:'8', title:'Kundeansvarlig salg B2B', company:'Tech Sales AS', location:'Hamar', region:'Innlandet',
+    description:'Erfaren selger søkes til salg av IT-løsninger mot bedriftsmarkedet. Du følger opp eksisterende kunder i Innlandet og bygger nye relasjoner. Fastlønn og provisjon.',
+    url:'https://www.finn.no/job/fulltime/ad.html?finnkode=678901', publishedDate:'2026-08-26', deadline:'2026-09-24', source:'finn',
+    categories:['Salg og Markedsføring','B2B Salg'], employmentType:'full-time', sector:'Privat',
+    keywords:['B2B','CRM','HubSpot','provisjon'],
+    requirements:['Dokumenterte salgsresultater','Førerkort klasse B'] },
+
+  { id:'9', title:'Frontend-utvikler', company:'WebDesign Norway', location:'Gjøvik', region:'Innlandet',
+    description:'Vi søker frontend-utvikler med god sans for detaljer og brukeropplevelse. Du jobber med webprosjekter for både offentlige og private kunder, og har mye å si for de tekniske valgene.',
+    url:'https://www.finn.no/job/fulltime/ad.html?finnkode=789012', publishedDate:'2026-09-08', deadline:'2026-10-06', source:'finn',
+    categories:['IT og Teknologi','Utvikling'], employmentType:'full-time', sector:'Privat',
+    keywords:['React','Vue','CSS','universell utforming','Figma'],
+    requirements:['Erfaring med moderne JavaScript-rammeverk','Kjennskap til WCAG og universell utforming'] },
+
+  { id:'10', title:'Barnehagelærer', company:'Eventyrskogen Barnehage', location:'Hamar', region:'Innlandet',
+    description:'Trivelig barnehage søker barnehagelærer til avdeling for de yngste. Vi har fokus på lek, uteliv og trygge relasjoner.',
+    url:'https://www.finn.no/job/fulltime/ad.html?finnkode=890123', publishedDate:'2026-08-25', deadline:'2026-09-22', source:'finn',
+    categories:['Undervisning og Pedagogikk','Barnehage'], employmentType:'full-time', sector:'Privat',
+    keywords:['småbarnsavdeling','uteliv','friluft'],
+    requirements:['Barnehagelærerutdanning','Politiattest'] },
+
+  { id:'11', title:'Rådgiver digitalisering', company:'Innlandet Fylkeskommune', location:'Hamar', region:'Innlandet',
+    description:'Vil du være med å digitalisere tjenestene i Innlandet? Du får ansvar for å videreutvikle våre innbyggerløsninger sammen med et internt utviklingsteam, og vil både kode selv og bidra i arkitekturarbeidet.',
+    url:'https://arbeidsplassen.nav.no/stillinger/stilling/345678', publishedDate:'2026-09-04', deadline:'2026-10-02', source:'nav',
+    categories:['IT og Teknologi','Ledelse og Administrasjon'], employmentType:'full-time', sector:'Offentlig',
+    keywords:['React','TypeScript','.NET','Azure','tjenestedesign'],
+    requirements:['Relevant høyere utdanning','Erfaring med React eller tilsvarende rammeverk','Interesse for offentlig sektor'] },
+
+  { id:'12', title:'Systemansvarlig IT-drift', company:'Sykehuset Innlandet', location:'Brumunddal', region:'Innlandet',
+    description:'Vi søker systemansvarlig som får ansvar for drift og videreutvikling av kliniske systemer. Rollen innebærer tett kontakt med både leverandører og helsepersonell.',
+    url:'https://arbeidsplassen.nav.no/stillinger/stilling/456789', publishedDate:'2026-09-03', deadline:'2026-09-29', source:'nav',
+    categories:['IT og Teknologi','Drift'], employmentType:'full-time', sector:'Offentlig',
+    keywords:['Windows Server','nettverk','ITIL','informasjonssikkerhet'],
+    requirements:['Erfaring med systemdrift','Kjennskap til ITIL er en fordel'] },
+
+  { id:'13', title:'Automatiker', company:'Nortura Rudshøgda', location:'Moelv', region:'Innlandet',
+    description:'Vi søker automatiker til vedlikeholdsavdelingen. Du jobber med feilsøking og forbedring av produksjonslinjer, og har en sentral rolle i å holde produksjonen i gang.',
+    url:'https://www.finn.no/job/fulltime/ad.html?finnkode=901234', publishedDate:'2026-08-27', deadline:'2026-09-26', source:'finn',
+    categories:['Ingeniør og Teknisk','Elektro'], employmentType:'full-time', sector:'Privat',
+    keywords:['PLS','Siemens','feilsøking','vedlikehold'],
+    requirements:['Fagbrev som automatiker','Erfaring med PLS-programmering'] },
+
+  { id:'14', title:'Fastlege', company:'Stange Kommune', location:'Stange', region:'Innlandet',
+    description:'Stange kommune har ledig fastlegehjemmel ved et veletablert legesenter med erfarne kolleger og god hjelpepersonelldekning.',
+    url:'https://arbeidsplassen.nav.no/stillinger/stilling/567890', publishedDate:'2026-08-24', deadline:'2026-09-21', source:'nav',
+    categories:['Helse og Omsorg','Lege'], employmentType:'full-time', sector:'Offentlig',
+    keywords:['fastlegehjemmel','legesenter','allmennmedisin'],
+    requirements:['Norsk autorisasjon som lege','Spesialist i allmennmedisin eller under spesialisering'] },
+
+  { id:'15', title:'Elektriker', company:'Løten Elektro', location:'Løten', region:'Innlandet',
+    description:'Vi trenger flere elektrikere til oppdrag innen bolig og næring i Hamar-regionen. Varierte arbeidsdager og godt arbeidsmiljø.',
+    url:'https://www.finn.no/job/fulltime/ad.html?finnkode=012345', publishedDate:'2026-09-01', deadline:'2026-09-30', source:'finn',
+    categories:['Ingeniør og Teknisk','Elektro'], employmentType:'full-time', sector:'Privat',
+    keywords:['installasjon','bolig','næringsbygg'],
+    requirements:['Fagbrev som elektriker gruppe L','Førerkort klasse B'] },
+
+  { id:'16', title:'Lagermedarbeider', company:'Innlandet Logistikk', location:'Stange', region:'Innlandet',
+    description:'Vi søker lagermedarbeider til vårt distribusjonssenter. Du jobber med plukking, pakking og varemottak i et hektisk, men trivelig miljø.',
+    url:'https://www.finn.no/job/fulltime/ad.html?finnkode=112233', publishedDate:'2026-08-29', deadline:'2026-09-23', source:'finn',
+    categories:['Transport og Logistikk','Lager'], employmentType:'full-time', sector:'Privat',
+    keywords:['truck','varemottak','plukking','WMS'],
+    requirements:['Truckførerbevis er en fordel','Gode norskkunnskaper'] },
+
+  { id:'17', title:'Data Scientist', company:'Skogdata AS', location:'Elverum', region:'Innlandet',
+    description:'Bli med å utvikle analyseløsninger for norsk skogbruk. Du jobber med store datasett fra skogsmaskiner og satellitt, og omsetter dem til beslutningsstøtte for skogeiere.',
+    url:'https://www.finn.no/job/fulltime/ad.html?finnkode=223344', publishedDate:'2026-09-05', deadline:'2026-10-03', source:'finn',
+    categories:['IT og Teknologi','Data Science'], employmentType:'full-time', sector:'Privat',
+    keywords:['Python','SQL','maskinlæring','geodata','Power BI'],
+    requirements:['Høyere utdanning innen realfag','Erfaring med dataanalyse og visualisering'] },
+
+  { id:'18', title:'HR-rådgiver', company:'Eidsiva Energi', location:'Hamar', region:'Innlandet',
+    description:'Vi søker HR-rådgiver som får ansvar for rekruttering og lederstøtte. Du blir del av et HR-team på seks og jobber tett med ledere i hele konsernet.',
+    url:'https://www.finn.no/job/fulltime/ad.html?finnkode=334455', publishedDate:'2026-09-02', deadline:'2026-09-29', source:'finn',
+    categories:['Ledelse og Administrasjon','HR'], employmentType:'full-time', sector:'Privat',
+    keywords:['rekruttering','lederstøtte','arbeidsrett'],
+    requirements:['Utdanning innen HR, organisasjon eller ledelse','Erfaring med rekruttering'] },
+
+  { id:'19', title:'Kundeveileder bank', company:'Sparebanken Innlandet', location:'Hamar', region:'Innlandet',
+    description:'Vi søker kundeveileder i deltidsstilling til vårt kundesenter. Du hjelper kunder med dagligbank og enklere rådgivning på telefon og chat.',
+    url:'https://www.finn.no/job/parttime/ad.html?finnkode=445566', publishedDate:'2026-08-31', deadline:'2026-09-24', source:'finn',
+    categories:['Økonomi og Finans','Service og Kundeservice'], employmentType:'part-time', sector:'Privat',
+    keywords:['kundesenter','dagligbank','chat','deltid'],
+    requirements:['Fullført videregående skole','God serviceinnstilling'] },
+
+  { id:'20', title:'Byggeleder', company:'Innlandet Bygg AS', location:'Lillehammer', region:'Innlandet',
+    description:'Vi søker byggeleder til større boligprosjekter i Lillehammer-området. Du har ansvar for framdrift, HMS og koordinering av underentreprenører.',
+    url:'https://www.finn.no/job/fulltime/ad.html?finnkode=556677', publishedDate:'2026-08-26', deadline:'2026-09-25', source:'finn',
+    categories:['Ingeniør og Teknisk','Bygg og Anlegg'], employmentType:'full-time', sector:'Privat',
+    keywords:['HMS','framdrift','boligprosjekt','underentreprenør'],
+    requirements:['Ingeniørutdanning innen bygg eller relevant fagbrev med erfaring','Erfaring fra byggeledelse'] },
+
+  { id:'21', title:'Grafisk designer', company:'Studio Mjøsa', location:'Hamar', region:'Innlandet',
+    description:'Liten designbyrå søker grafisk designer i 60 % stilling. Du jobber med visuell identitet, emballasje og digitale flater for kunder i regionen.',
+    url:'https://www.finn.no/job/parttime/ad.html?finnkode=667788', publishedDate:'2026-09-06', deadline:'2026-10-04', source:'finn',
+    categories:['Kreative Yrker','Design'], employmentType:'part-time', sector:'Privat',
+    keywords:['Adobe','InDesign','Figma','visuell identitet','deltid'],
+    requirements:['Utdanning innen grafisk design','Portefølje må vedlegges'] },
+
+  { id:'22', title:'Lærling IT-driftsfag', company:'Hamar Kommune', location:'Hamar', region:'Innlandet',
+    description:'Hamar kommune tar inn lærling i IT-driftsfag. Du får opplæring i brukerstøtte, nettverk og klientdrift sammen med erfarne kolleger.',
+    url:'https://arbeidsplassen.nav.no/stillinger/stilling/678901', publishedDate:'2026-09-08', deadline:'2026-10-08', source:'nav',
+    categories:['IT og Teknologi','Support'], employmentType:'internship', sector:'Offentlig',
+    keywords:['brukerstøtte','nettverk','lærling','klientdrift'],
+    requirements:['Fullført VG2 IT-driftsfag','Interesse for teknologi'] },
+
+  { id:'23', title:'Sikkerhetsanalytiker', company:'Norsk Cybersenter', location:'Kongsvinger', region:'Innlandet',
+    description:'Vi styrker vårt SOC-team og søker sikkerhetsanalytiker. Du overvåker og håndterer hendelser, og bidrar til å forbedre deteksjonsevnen vår.',
+    url:'https://www.finn.no/job/fulltime/ad.html?finnkode=778899', publishedDate:'2026-09-03', deadline:'2026-10-01', source:'finn',
+    categories:['IT og Teknologi','Sikkerhet'], employmentType:'full-time', sector:'Privat',
+    keywords:['SOC','SIEM','hendelseshåndtering','informasjonssikkerhet'],
+    requirements:['Utdanning innen IT eller informasjonssikkerhet','Må kunne sikkerhetsklareres'] },
+
+  { id:'24', title:'DevOps-ingeniør', company:'Cloud Nordic', location:'Gjøvik', region:'Innlandet',
+    description:'Vi søker DevOps-ingeniør som vil automatisere alt som kan automatiseres. Du jobber med containerplattform og bygger verktøy som gjør utviklerne raskere.',
+    url:'https://www.finn.no/job/fulltime/ad.html?finnkode=889900', publishedDate:'2026-09-07', deadline:'2026-10-07', source:'finn',
+    categories:['IT og Teknologi','Drift'], employmentType:'full-time', sector:'Privat',
+    keywords:['Kubernetes','Docker','Terraform','CI/CD','AWS'],
+    requirements:['Erfaring med containerteknologi','Kjennskap til infrastruktur som kode'] },
+
+  { id:'25', title:'Senior Backend-utvikler', company:'Oslo Fintech', location:'Oslo', region:'Oslo',
+    description:'Vi bygger betalingsløsninger brukt av hundretusener daglig, og søker senior backend-utvikler til vårt kjerneteam.',
+    url:'https://www.finn.no/job/fulltime/ad.html?finnkode=990011', publishedDate:'2026-09-04', deadline:'2026-10-02', source:'finn',
+    categories:['IT og Teknologi','Utvikling'], employmentType:'full-time', sector:'Privat',
+    keywords:['Kotlin','Java','PostgreSQL','Kafka'],
+    requirements:['Minst 5 års erfaring med backend-utvikling','Erfaring med distribuerte systemer'] },
+
+  { id:'26', title:'Sykepleier intensivavdeling', company:'Oslo Universitetssykehus', location:'Oslo', region:'Oslo',
+    description:'Vi søker sykepleiere til intensivavdelingen. Du får grundig opplæring og mulighet for videreutdanning innen intensivsykepleie.',
+    url:'https://arbeidsplassen.nav.no/stillinger/stilling/789012', publishedDate:'2026-09-01', deadline:'2026-09-28', source:'nav',
+    categories:['Helse og Omsorg','Sykepleie'], employmentType:'full-time', sector:'Offentlig',
+    keywords:['intensiv','turnus','videreutdanning'],
+    requirements:['Autorisasjon som sykepleier','Erfaring fra sengepost er en fordel'] },
+
+  { id:'27', title:'Frontend-utvikler', company:'Bergen Digital', location:'Bergen', region:'Vestland',
+    description:'Bergen Digital søker frontend-utvikler til vårt produktteam. Vi jobber med designsystem og komponentbibliotek i React.',
+    url:'https://www.finn.no/job/fulltime/ad.html?finnkode=001122', publishedDate:'2026-09-06', deadline:'2026-10-04', source:'finn',
+    categories:['IT og Teknologi','Utvikling'], employmentType:'full-time', sector:'Privat',
+    keywords:['React','designsystem','Storybook','TypeScript'],
+    requirements:['Erfaring med React','Øye for design og detaljer'] },
+];
+
+/** Stillinger som «dukker opp» når varslingen testes. */
+const SIMULATED_NEW_JOBS = [
+  { id:'ny-1', title:'React-utvikler til nytt produktteam', company:'Mjøsa Software', location:'Hamar', region:'Innlandet',
+    description:'Vi starter et nytt produktteam og søker en utvikler som vil være med fra begynnelsen. Du får stor frihet i tekniske valg og jobber tett med design.',
+    url:'https://www.finn.no/job/fulltime/ad.html?finnkode=555001', publishedDate:'2026-09-09', deadline:'2026-10-15', source:'finn',
+    categories:['IT og Teknologi','Utvikling'], employmentType:'full-time', sector:'Privat',
+    keywords:['React','TypeScript','Next.js','hjemmekontor'],
+    requirements:['Erfaring med React','Ønske om å bygge produkt fra bunnen'] },
+
+  { id:'ny-2', title:'Sykepleier natt', company:'Ringsaker Kommune', location:'Brumunddal', region:'Innlandet',
+    description:'Ledig nattstilling for sykepleier ved sykehjem. Gode nattillegg og stabilt arbeidsmiljø.',
+    url:'https://arbeidsplassen.nav.no/stillinger/stilling/555002', publishedDate:'2026-09-09', deadline:'2026-10-12', source:'nav',
+    categories:['Helse og Omsorg','Sykepleie'], employmentType:'part-time', sector:'Offentlig',
+    keywords:['natt','sykehjem','turnus'],
+    requirements:['Autorisasjon som sykepleier'] },
+
+  { id:'ny-3', title:'Dataingeniør', company:'Innlandet Kraft', location:'Gjøvik', region:'Innlandet',
+    description:'Vi bygger ny dataplattform for måledata fra strømnettet, og søker dataingeniør som vil eie pipelinene våre.',
+    url:'https://www.finn.no/job/fulltime/ad.html?finnkode=555003', publishedDate:'2026-09-09', deadline:'2026-10-18', source:'finn',
+    categories:['IT og Teknologi','Data Science'], employmentType:'full-time', sector:'Privat',
+    keywords:['Python','Databricks','SQL','dataplattform'],
+    requirements:['Erfaring med databehandling i stor skala'] },
+];
+
+let jobPool = JOBS.slice();
+
+function getAllJobs() { return jobPool.slice(); }
+
+function publishSimulatedJob() {
+  const next = SIMULATED_NEW_JOBS.find(job => !jobPool.some(existing => existing.id === job.id));
+  if (!next) return null;
+  jobPool = [next].concat(jobPool);
+  return next;
+}
+
+/**
+ * Kjører et søk mot en liste stillinger.
+ * Lagrede søk bruker samme funksjon, slik at et varsel aldri peker på en
+ * stilling som ikke dukker opp når søket kjøres manuelt.
+ */
+function matchJobs(jobs, filters) {
+  let candidates = jobs;
+
+  if (filters.location && normalize(filters.location) !== normalize('Alle')) {
+    candidates = candidates.filter(job => isWithinArea(job.location, filters.location, filters.radius));
+  }
+
+  if (filters.categories && filters.categories.length > 0) {
+    candidates = candidates.filter(job =>
+      job.categories.some(category =>
+        filters.categories.some(selected => normalize(category).includes(normalize(selected)))));
+  }
+
+  if (filters.employmentType) {
+    candidates = candidates.filter(job => job.employmentType === filters.employmentType);
+  }
+
+  return rankJobs(candidates, filters.query).map(match => Object.assign({}, match, {
+    distanceKm: distanceToPlace(filters.location, match.job.location),
+  }));
+}
+
+/* =========================================================================
+ * 4. LAGREDE SØK OG VARSLING
+ *
+ * Lagres i localStorage – ingenting sendes ut av maskinen.
+ * ====================================================================== */
+
+const STORAGE_KEY = 'jobbsok.savedSearches.v1';
+
+function loadSavedSearches() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (error) {
+    return [];
+  }
+}
+
+function persist(searches) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(searches));
+  } catch (error) {
+    showStatus('Klarte ikke lagre søket. Nettleseren kan ha blokkert lagring.');
+  }
+}
+
+/**
+ * Lagrer et søk. Stillingene som treffer nå merkes som sett med én gang,
+ * ellers ville brukeren fått varsel om hele dagens resultatliste.
+ */
+function createSavedSearch(name, filters, currentlyMatchingJobIds) {
+  const saved = {
+    id: 'search-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+    name: name.trim() || 'Uten navn',
+    filters: filters,
+    createdAt: new Date().toISOString(),
+    lastCheckedAt: new Date().toISOString(),
+    seenJobIds: currentlyMatchingJobIds.slice(),
+    notifyEnabled: true,
+  };
+  persist(loadSavedSearches().concat([saved]));
+  return saved;
+}
+
+function updateSavedSearch(id, changes) {
+  const updated = loadSavedSearches().map(s => s.id === id ? Object.assign({}, s, changes) : s);
+  persist(updated);
+  return updated;
+}
+
+function checkForNewMatches(saved, allJobs) {
+  const seen = new Set(saved.seenJobIds);
+  return matchJobs(allJobs, saved.filters).map(m => m.job).filter(job => !seen.has(job.id));
+}
+
+function checkAllSavedSearches(allJobs) {
+  const alerts = [];
+  for (const saved of loadSavedSearches()) {
+    if (!saved.notifyEnabled) continue;
+    const newJobs = checkForNewMatches(saved, allJobs);
+    if (newJobs.length > 0) {
+      alerts.push({ savedSearchId: saved.id, savedSearchName: saved.name, jobs: newJobs });
+    }
+  }
+  return alerts;
+}
+
+function markJobsAsSeen(savedSearchId, jobIds) {
+  const saved = loadSavedSearches().find(s => s.id === savedSearchId);
+  if (!saved) return loadSavedSearches();
+  const merged = Array.from(new Set(saved.seenJobIds.concat(jobIds)));
+  return updateSavedSearch(savedSearchId, { seenJobIds: merged, lastCheckedAt: new Date().toISOString() });
+}
+
+function notificationsSupported() { return 'Notification' in window; }
+
+function notificationPermission() {
+  return notificationsSupported() ? Notification.permission : 'unsupported';
+}
+
+/**
+ * Varsler fra nettleseren. Merk: uten server virker disse bare mens fanen er
+ * åpen (den kan gjerne ligge i bakgrunnen).
+ */
+function showBrowserNotification(alert) {
+  if (!notificationsSupported() || Notification.permission !== 'granted') return;
+  const count = alert.jobs.length;
+  const heading = count === 1 ? '1 ny stilling' : count + ' nye stillinger';
+  const body = count === 1
+    ? alert.jobs[0].title + ' – ' + alert.jobs[0].company + ', ' + alert.jobs[0].location
+    : alert.jobs.slice(0, 3).map(j => j.title + ' (' + j.location + ')').join('\n');
+  new Notification(heading + ': ' + alert.savedSearchName, { body: body, tag: alert.savedSearchId });
+}
+
+/* =========================================================================
+ * 5. GRENSESNITT
+ * ====================================================================== */
+
+const POLL_INTERVAL_MS = 15000;
+
+const state = {
+  matches: [],
+  hasSearched: false,
+  activeFilters: null,
+  selectedCategories: [],
+  savedSearches: [],
+  alerts: [],
+  notifiedJobIds: new Set(),
+};
+
+const el = id => document.getElementById(id);
+
+/** Escaper tekst før den settes inn som HTML. */
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = String(text == null ? '' : text);
+  return div.innerHTML;
+}
+
+function showStatus(message) {
+  el('statusText').textContent = message;
+  el('status').classList.remove('hidden');
+}
+
+function formatPublished(dateString) {
+  const days = Math.floor((Date.now() - new Date(dateString).getTime()) / 86400000);
+  if (days <= 0) return 'i dag';
+  if (days === 1) return 'i går';
+  if (days < 7) return 'for ' + days + ' dager siden';
+  if (days < 30) return 'for ' + Math.floor(days / 7) + ' uker siden';
+  return new Date(dateString).toLocaleDateString('no-NO', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function currentFilters() {
+  return {
+    query: el('query').value,
+    location: el('location').value.trim() || 'Alle',
+    radius: Number(el('radius').value),
+    categories: state.selectedCategories.slice(),
+    employmentType: el('employmentType').value || undefined,
+  };
+}
+
+function newJobIds() {
+  return state.alerts.flatMap(a => a.jobs.map(j => j.id));
+}
+
+/* ---- Kort for én stilling ---- */
+
+const SOURCE_LABELS = {
+  finn: { name: 'Finn.no', className: 'bg-blue-100 text-blue-800' },
+  nav: { name: 'Nav.no', className: 'bg-red-100 text-red-800' },
+  linkedin: { name: 'LinkedIn', className: 'bg-indigo-100 text-indigo-800' },
+};
+const EMPLOYMENT_LABELS = { 'full-time': 'Heltid', 'part-time': 'Deltid', contract: 'Vikariat', internship: 'Lærling' };
+
+function renderJobCard(match, searchLocation, isNew) {
+  const job = match.job;
+  const source = SOURCE_LABELS[job.source] || { name: 'Annet', className: 'bg-gray-100 text-gray-800' };
+  const showDistance = typeof match.distanceKm === 'number' && match.distanceKm > 0 && searchLocation && searchLocation !== 'Alle';
+
+  const matchLine = match.matchedFields.length > 0
+    ? '<p class="text-sm text-gray-600 mb-3">' +
+        '<span class="' + (match.isPartial ? 'text-amber-700' : 'text-green-700') + '">' +
+          (match.isPartial ? '◐ Delvis treff' : '✓ Treff') +
+        '</span> i ' + escapeHtml(match.matchedFields.join(', ')) +
+      '</p>'
+    : '';
+
+  const tags = job.categories.map(c =>
+      '<span class="px-2 py-1 rounded text-xs bg-gray-100 text-gray-700">' + escapeHtml(c) + '</span>')
+    .concat((job.keywords || []).slice(0, 4).map(k =>
+      '<span class="px-2 py-1 rounded text-xs bg-blue-50 text-blue-700">' + escapeHtml(k) + '</span>'))
+    .join('');
+
+  return '' +
+    '<article class="bg-white rounded-lg shadow-md hover:shadow-lg transition-shadow p-6 border ' +
+      (isNew ? 'border-green-400 ring-1 ring-green-200' : 'border-gray-200') + '">' +
+      '<div class="flex justify-between items-start gap-4 mb-3">' +
+        '<div class="flex-1">' +
+          '<div class="flex items-center gap-2 flex-wrap mb-1">' +
+            (isNew ? '<span class="px-2 py-0.5 rounded text-xs font-semibold bg-green-600 text-white">NY</span>' : '') +
+            '<h3 class="text-xl font-semibold text-gray-900">' + escapeHtml(job.title) + '</h3>' +
+          '</div>' +
+          '<p class="text-lg text-gray-700">' + escapeHtml(job.company) + '</p>' +
+          '<p class="text-sm text-gray-600">📍 ' + escapeHtml(job.location) +
+            (job.region && job.region !== job.location ? '<span class="text-gray-500"> · ' + escapeHtml(job.region) + '</span>' : '') +
+            (showDistance ? '<span class="text-gray-500"> · ' + match.distanceKm + ' km fra ' + escapeHtml(searchLocation) + '</span>' : '') +
+          '</p>' +
+        '</div>' +
+        '<div class="flex flex-col items-end gap-2 shrink-0">' +
+          '<span class="px-3 py-1 rounded-full text-xs font-medium ' + source.className + '">' + source.name + '</span>' +
+          (job.employmentType ? '<span class="text-xs text-gray-500">' + EMPLOYMENT_LABELS[job.employmentType] + '</span>' : '') +
+        '</div>' +
+      '</div>' +
+      '<p class="text-gray-700 mb-4">' + escapeHtml(job.description) + '</p>' +
+      matchLine +
+      '<div class="flex flex-wrap gap-2 mb-4">' + tags + '</div>' +
+      '<div class="flex justify-between items-center gap-4 pt-4 border-t border-gray-200">' +
+        '<div class="text-sm text-gray-600">Publisert ' + formatPublished(job.publishedDate) +
+          (job.deadline ? '<span class="ml-3">Frist ' + new Date(job.deadline).toLocaleDateString('no-NO') + '</span>' : '') +
+        '</div>' +
+        '<a href="' + escapeHtml(job.url) + '" target="_blank" rel="noopener noreferrer" ' +
+          'class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors text-sm font-medium whitespace-nowrap">Se stilling →</a>' +
+      '</div>' +
+    '</article>';
+}
+
+/* ---- Resultatliste ---- */
+
+function renderResults() {
+  const container = el('results');
+
+  if (!state.hasSearched) {
+    container.innerHTML =
+      '<div class="text-center py-12 bg-white rounded-lg shadow-md">' +
+        '<div class="text-6xl mb-4">💼</div>' +
+        '<h2 class="text-2xl font-semibold text-gray-800 mb-2">Velkommen til Jobbsøk Norge</h2>' +
+        '<p class="text-gray-600 mb-6 max-w-2xl mx-auto">Søk etter jobber i Hamar-området eller andre steder i Norge. Søket leser hele annonsen, ikke bare overskriften.</p>' +
+        '<div class="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-4xl mx-auto mt-8 text-left">' +
+          '<div class="p-6"><div class="text-3xl mb-2">🎯</div><h3 class="font-semibold text-gray-800 mb-1">Finner mer</h3>' +
+            '<p class="text-sm text-gray-600">Søk på «react» finner også stillinger der React bare står i kompetansekravene.</p></div>' +
+          '<div class="p-6"><div class="text-3xl mb-2">📍</div><h3 class="font-semibold text-gray-800 mb-1">Ekte områdesøk</h3>' +
+            '<p class="text-sm text-gray-600">50 km fra Hamar gir treff i Gjøvik, Elverum og Lillehammer. Eller søk i hele Innlandet.</p></div>' +
+          '<div class="p-6"><div class="text-3xl mb-2">🔔</div><h3 class="font-semibold text-gray-800 mb-1">Varsel om nye</h3>' +
+            '<p class="text-sm text-gray-600">Lagre et søk, så sier appen fra når det kommer stillinger som passer.</p></div>' +
+        '</div>' +
+      '</div>';
+    return;
+  }
+
+  if (state.matches.length === 0) {
+    container.innerHTML =
+      '<div class="text-center py-12 bg-white rounded-lg shadow-md">' +
+        '<div class="text-6xl mb-4">🔍</div>' +
+        '<h3 class="text-xl font-semibold text-gray-800 mb-2">Ingen jobber funnet</h3>' +
+        '<p class="text-gray-600 max-w-md mx-auto">Prøv færre søkeord, et større område eller en større radius.</p>' +
+      '</div>';
+    return;
+  }
+
+  const location = state.activeFilters ? state.activeFilters.location : '';
+  const news = newJobIds();
+  const full = state.matches.filter(m => !m.isPartial);
+  const partial = state.matches.filter(m => m.isPartial);
+
+  let html = '<p class="mb-4 text-gray-700">Viser <span class="font-semibold">' + state.matches.length + '</span> ' +
+    (state.matches.length === 1 ? 'stilling' : 'stillinger') +
+    (partial.length > 0 && full.length > 0
+      ? '<span class="text-gray-500"> — ' + full.length + ' med treff på alt du søkte etter</span>'
+      : '') + '</p>';
+
+  html += '<div class="space-y-4">' +
+    full.map(m => renderJobCard(m, location, news.includes(m.job.id))).join('') + '</div>';
+
+  // Delvise treff skjules ikke – et upresist søk skal gi noe å gå videre på
+  if (partial.length > 0) {
+    html += '<div class="mt-8">' +
+      '<div class="flex items-center gap-3 mb-4">' +
+        '<div class="h-px bg-gray-300 flex-1"></div>' +
+        '<h2 class="text-sm font-medium text-gray-600">Delvise treff — passer på noe av det du søkte etter</h2>' +
+        '<div class="h-px bg-gray-300 flex-1"></div>' +
+      '</div>' +
+      '<div class="space-y-4">' +
+        partial.map(m => renderJobCard(m, location, news.includes(m.job.id))).join('') +
+      '</div></div>';
+  }
+
+  container.innerHTML = html;
+}
+
+/* ---- Panel for lagrede søk ---- */
+
+function describeFilters(filters) {
+  const parts = [filters.query ? '«' + filters.query + '»' : 'alle stillinger'];
+  if (filters.location && filters.location !== 'Alle') {
+    parts.push('i ' + filters.location + (isRegion(filters.location) ? '' : ' + ' + filters.radius + ' km'));
+  } else {
+    parts.push('i hele landet');
+  }
+  if (filters.categories && filters.categories.length > 0) parts.push(filters.categories.join(', '));
+  if (filters.employmentType) parts.push((EMPLOYMENT_LABELS[filters.employmentType] || '').toLowerCase());
+  return parts.join(' · ');
+}
+
+function renderSavedPanel() {
+  const panel = el('savedPanel');
+
+  if (state.savedSearches.length === 0) {
+    panel.innerHTML =
+      '<h2 class="text-lg font-semibold text-gray-900 mb-2">🔔 Lagrede søk</h2>' +
+      '<p class="text-sm text-gray-600">Kjør et søk du er fornøyd med, og trykk <strong>«Lagre søk og varsle meg»</strong>. ' +
+      'Da får du beskjed her når det dukker opp nye stillinger som passer.</p>';
+    return;
+  }
+
+  const totalNew = state.alerts.reduce((sum, a) => sum + a.jobs.length, 0);
+  const permission = notificationPermission();
+
+  let permissionHtml = '';
+  if (permission === 'default') {
+    permissionHtml = '<button type="button" data-action="enable-notifications" class="text-sm px-3 py-1.5 border border-blue-600 text-blue-600 rounded hover:bg-blue-50">Slå på varsler fra nettleseren</button>';
+  } else if (permission === 'denied') {
+    permissionHtml = '<span class="text-xs text-gray-500">Nettleservarsler er blokkert — nye treff vises fortsatt her</span>';
+  } else if (permission === 'granted') {
+    permissionHtml = '<span class="text-xs text-green-700">✓ Nettleservarsler er på</span>';
+  }
+
+  const items = state.savedSearches.map(function (search) {
+    const alert = state.alerts.find(a => a.savedSearchId === search.id);
+    const newCount = alert ? alert.jobs.length : 0;
+
+    const jobList = alert
+      ? '<ul class="mt-2 text-sm text-gray-700 list-disc list-inside">' +
+          alert.jobs.slice(0, 3).map(j =>
+            '<li>' + escapeHtml(j.title) + ' — ' + escapeHtml(j.company) + ', ' + escapeHtml(j.location) + '</li>').join('') +
+          (alert.jobs.length > 3 ? '<li class="list-none text-gray-500">… og ' + (alert.jobs.length - 3) + ' til</li>' : '') +
+        '</ul>'
+      : '';
+
+    return '<li class="border rounded-md p-4 ' + (newCount > 0 ? 'border-green-400 bg-green-50' : 'border-gray-200') + '">' +
+      '<div class="flex items-start justify-between gap-4 flex-wrap">' +
+        '<div class="flex-1 min-w-[12rem]">' +
+          '<div class="flex items-center gap-2 flex-wrap">' +
+            '<h3 class="font-medium text-gray-900">' + escapeHtml(search.name) + '</h3>' +
+            (newCount > 0 ? '<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-green-600 text-white">' +
+              newCount + (newCount === 1 ? ' ny stilling' : ' nye stillinger') + '</span>' : '') +
+            (!search.notifyEnabled ? '<span class="text-xs text-gray-500">varsling av</span>' : '') +
+          '</div>' +
+          '<p class="text-sm text-gray-600 mt-1">' + escapeHtml(describeFilters(search.filters)) + '</p>' +
+          jobList +
+        '</div>' +
+        '<div class="flex gap-2 flex-wrap">' +
+          '<button type="button" data-action="run" data-id="' + search.id + '" class="text-sm px-3 py-1.5 bg-blue-600 text-white rounded hover:bg-blue-700">Kjør søket</button>' +
+          (newCount > 0 ? '<button type="button" data-action="mark-read" data-id="' + search.id + '" class="text-sm px-3 py-1.5 border border-gray-300 rounded hover:bg-gray-50">Marker som lest</button>' : '') +
+          '<button type="button" data-action="toggle-notify" data-id="' + search.id + '" class="text-sm px-3 py-1.5 border border-gray-300 rounded hover:bg-gray-50">' +
+            (search.notifyEnabled ? 'Slå av varsling' : 'Slå på varsling') + '</button>' +
+          '<button type="button" data-action="delete" data-id="' + search.id + '" class="text-sm px-3 py-1.5 border border-gray-300 text-gray-600 rounded hover:bg-red-50 hover:text-red-700 hover:border-red-300">Slett</button>' +
+        '</div>' +
+      '</div>' +
+    '</li>';
+  }).join('');
+
+  panel.innerHTML =
+    '<div class="flex items-center justify-between gap-4 mb-4 flex-wrap">' +
+      '<h2 class="text-lg font-semibold text-gray-900">🔔 Lagrede søk' +
+        (totalNew > 0 ? '<span class="ml-2 px-2 py-0.5 rounded-full text-sm bg-green-600 text-white">' + totalNew + (totalNew === 1 ? ' ny' : ' nye') + '</span>' : '') +
+      '</h2>' + permissionHtml +
+    '</div>' +
+    '<ul class="space-y-3">' + items + '</ul>' +
+    '<p class="mt-4 text-xs text-gray-500">Søkene lagres bare i denne nettleseren. Varsler vises mens fanen er åpen — ' +
+    'varsler når appen er lukket krever en server, se README.</p>';
+}
+
+/* ---- Varsler ---- */
+
+function refreshAlerts(notify) {
+  state.alerts = checkAllSavedSearches(getAllJobs());
+
+  if (notify) {
+    for (const alert of state.alerts) {
+      const unnotified = alert.jobs.filter(j => !state.notifiedJobIds.has(j.id));
+      if (unnotified.length === 0) continue;
+      showBrowserNotification(Object.assign({}, alert, { jobs: unnotified }));
+      unnotified.forEach(j => state.notifiedJobIds.add(j.id));
+    }
+  }
+
+  const count = newJobIds().length;
+  document.title = count > 0 ? '(' + count + ') Jobbsøk Norge' : 'Jobbsøk Norge';
+
+  renderSavedPanel();
+  if (state.hasSearched) renderResults();
+}
+
+/* ---- Hendelser ---- */
+
+function runSearch(filters) {
+  state.activeFilters = filters;
+  state.hasSearched = true;
+  state.matches = matchJobs(getAllJobs(), filters);
+  el('saveSearch').disabled = false;
+  renderResults();
+}
+
+function syncRadiusState() {
+  const location = el('location').value.trim();
+  const applies = location !== 'Alle' && location !== '' && !isRegion(location);
+  el('radius').disabled = !applies;
+  const note = el('radiusNote');
+  if (applies) {
+    note.classList.add('hidden');
+  } else {
+    note.textContent = (location === 'Alle' || location === '') ? 'Søker i hele landet' : 'Søker i hele området';
+    note.classList.remove('hidden');
+  }
+}
+
+function renderSelectedCategories() {
+  el('selectedCategories').innerHTML = state.selectedCategories.map(c =>
+    '<span class="inline-flex items-center px-3 py-1 rounded-full text-sm bg-blue-100 text-blue-800">' +
+      escapeHtml(c) +
+      '<button type="button" data-action="remove-category" data-category="' + escapeHtml(c) + '" aria-label="Fjern ' + escapeHtml(c) + '" class="ml-2 hover:text-blue-600">×</button>' +
+    '</span>').join('');
+}
+
+function init() {
+  // Stedsforslag: hele landet, regioner, deretter enkeltsteder
+  const options = ['<option value="Alle">Hele landet</option>']
+    .concat(Object.keys(REGIONS).sort((a, b) => a.localeCompare(b, 'no')).map(r => '<option value="' + r + '">Hele fylket</option>'))
+    .concat(Object.keys(PLACES).sort((a, b) => a.localeCompare(b, 'no')).map(p => '<option value="' + p + '"></option>'));
+  el('placeOptions').innerHTML = options.join('');
+
+  el('categories').innerHTML = JOB_CATEGORIES.map(c =>
+    '<label class="flex items-center space-x-2 cursor-pointer hover:bg-gray-50 p-2 rounded">' +
+      '<input type="checkbox" value="' + escapeHtml(c) + '" class="rounded text-blue-600 category-checkbox">' +
+      '<span class="text-sm">' + escapeHtml(c) + '</span>' +
+    '</label>').join('');
+
+  document.querySelectorAll('.category-checkbox').forEach(box => {
+    box.addEventListener('change', function () {
+      state.selectedCategories = box.checked
+        ? state.selectedCategories.concat([box.value])
+        : state.selectedCategories.filter(c => c !== box.value);
+      renderSelectedCategories();
+    });
+  });
+
+  el('selectedCategories').addEventListener('click', function (event) {
+    const button = event.target.closest('[data-action="remove-category"]');
+    if (!button) return;
+    const category = button.getAttribute('data-category');
+    state.selectedCategories = state.selectedCategories.filter(c => c !== category);
+    document.querySelectorAll('.category-checkbox').forEach(box => {
+      if (box.value === category) box.checked = false;
+    });
+    renderSelectedCategories();
+  });
+
+  el('toggleFilters').addEventListener('click', function () {
+    const filters = el('advancedFilters');
+    const hidden = filters.classList.contains('hidden');
+    filters.classList.toggle('hidden');
+    this.textContent = hidden ? '▼ Skjul filtre' : '▶ Vis flere filtre';
+  });
+
+  el('location').addEventListener('input', syncRadiusState);
+  el('statusClose').addEventListener('click', () => el('status').classList.add('hidden'));
+
+  el('searchForm').addEventListener('submit', function (event) {
+    event.preventDefault();
+    runSearch(currentFilters());
+  });
+
+  el('saveSearch').addEventListener('click', function () {
+    const filters = currentFilters();
+    const suggested = filters.query
+      ? filters.query + ' i ' + filters.location
+      : 'Alle stillinger i ' + filters.location;
+
+    const name = window.prompt('Hva vil du kalle søket?', suggested);
+    if (name === null) return;
+
+    // Dagens treff regnes som sett, slik at varsler bare gjelder nye stillinger
+    const currentIds = matchJobs(getAllJobs(), filters).map(m => m.job.id);
+    createSavedSearch(name, filters, currentIds);
+
+    state.savedSearches = loadSavedSearches();
+    showStatus('Søket «' + (name.trim() || 'Uten navn') + '» er lagret. Du får beskjed om nye treff.');
+    refreshAlerts(false);
+  });
+
+  el('savedPanel').addEventListener('click', function (event) {
+    const button = event.target.closest('[data-action]');
+    if (!button) return;
+
+    const action = button.getAttribute('data-action');
+    const id = button.getAttribute('data-id');
+
+    if (action === 'enable-notifications') {
+      Notification.requestPermission().then(() => renderSavedPanel());
+      return;
+    }
+
+    const search = state.savedSearches.find(s => s.id === id);
+
+    if (action === 'run' && search) {
+      const alert = state.alerts.find(a => a.savedSearchId === id);
+      markJobsAsSeen(id, alert ? alert.jobs.map(j => j.id) : []);
+      state.savedSearches = loadSavedSearches();
+
+      // Fyll skjemaet med søkets kriterier, så det er tydelig hva som kjøres
+      el('query').value = search.filters.query || '';
+      el('location').value = search.filters.location || 'Alle';
+      el('radius').value = String(search.filters.radius || 50);
+      el('employmentType').value = search.filters.employmentType || '';
+      state.selectedCategories = (search.filters.categories || []).slice();
+      document.querySelectorAll('.category-checkbox').forEach(box => {
+        box.checked = state.selectedCategories.includes(box.value);
+      });
+      renderSelectedCategories();
+      syncRadiusState();
+
+      runSearch(search.filters);
+      refreshAlerts(false);
+    } else if (action === 'mark-read') {
+      const alert = state.alerts.find(a => a.savedSearchId === id);
+      markJobsAsSeen(id, alert ? alert.jobs.map(j => j.id) : []);
+      state.savedSearches = loadSavedSearches();
+      refreshAlerts(false);
+    } else if (action === 'toggle-notify' && search) {
+      state.savedSearches = updateSavedSearch(id, { notifyEnabled: !search.notifyEnabled });
+      refreshAlerts(false);
+    } else if (action === 'delete') {
+      state.savedSearches = loadSavedSearches().filter(s => s.id !== id);
+      persist(state.savedSearches);
+      refreshAlerts(false);
+    }
+  });
+
+  el('simulateJob').addEventListener('click', function () {
+    const job = publishSimulatedJob();
+    showStatus(job
+      ? 'Ny utlysning publisert: «' + job.title + '» hos ' + job.company + ' i ' + job.location + '.'
+      : 'Det er ingen flere eksempelstillinger å publisere.');
+    if (job) {
+      refreshAlerts(true);
+      if (state.hasSearched && state.activeFilters) runSearch(state.activeFilters);
+    }
+  });
+
+  state.savedSearches = loadSavedSearches();
+  syncRadiusState();
+  renderSelectedCategories();
+  refreshAlerts(false);
+  renderResults();
+
+  setInterval(() => refreshAlerts(true), POLL_INTERVAL_MS);
+}
+
+init();
+</script>
 </body>
 </html>
